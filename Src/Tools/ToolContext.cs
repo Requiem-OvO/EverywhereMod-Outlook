@@ -46,11 +46,12 @@ public sealed class ToolContext(OutlookAccountManager manager, PermissionGate ga
     /// <summary>
     /// Applies the policy of a permission, asking the user through the chat UI when required.
     /// </summary>
-    public Task EnsureAllowedAsync(
+    /// <returns>The supplementary note the user typed while approving, or <see langword="null"/>.</returns>
+    public Task<string?> EnsureAllowedAsync(
         OutlookAccountSettings account,
         OutlookPermission permission,
         string summary,
-        Func<CancellationToken, Task<bool>> ask,
+        Func<CancellationToken, Task<PermissionAnswer>> ask,
         CancellationToken cancellationToken) =>
         Gate.EnsureAllowedAsync(account, permission, summary, ask, cancellationToken);
 }

@@ -13,9 +13,29 @@ public sealed class OutlookPermissionDeniedException(OutlookPermission permissio
 }
 
 /// <summary>
-/// Raised when the user declines an operation in the chat window.
+/// Raised when the user declines an operation in the chat window. The optional note is the
+/// supplementary text the user typed into the approval card; it is forwarded to the model so the
+/// assistant can react to the user's instructions, but it never changes the decision itself.
 /// </summary>
-public sealed class OutlookOperationDeclinedException(string reason) : Exception(reason);
+public sealed class OutlookOperationDeclinedException(string reason, string? note = null) : Exception(reason)
+{
+    /// <summary>Supplementary text typed into the approval card, or <see langword="null"/> when the user left it empty.</summary>
+    public string? Note { get; } = note;
+}
+
+/// <summary>
+/// The outcome of an interactive approval prompt.
+/// </summary>
+/// <param name="Allowed">
+/// Whether the user approved the operation. Derived exclusively from the selected option, so the
+/// free-text box can never turn a refusal into an approval.
+/// </param>
+/// <param name="Note">Supplementary text typed into the free-text box. Never influences <paramref name="Allowed"/>.</param>
+public readonly record struct PermissionAnswer(bool Allowed, string? Note)
+{
+    /// <summary>An answer used when no prompt is shown.</summary>
+    public static PermissionAnswer Approved => new(true, null);
+}
 
 /// <summary>
 /// Applies the per-account three-state policy before any Microsoft Graph mutation or read.
@@ -32,29 +52,52 @@ public sealed class PermissionGate
     /// <param name="summary">A short, user readable description of the pending operation.</param>
     /// <param name="ask">Invoked only when the policy is <see cref="PermissionLevel.Ask"/>.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    public async Task EnsureAllowedAsync(
+    /// <returns>
+    /// The supplementary note the user typed while approving, or <see langword="null"/> when the
+    /// policy did not prompt or the user left the box empty. Tools append it to their result so the
+    /// model sees what the user wrote.
+    /// </returns>
+    public async Task<string?> EnsureAllowedAsync(
         OutlookAccountSettings account,
         OutlookPermission permission,
         string summary,
-        Func<CancellationToken, Task<bool>> ask,
+        Func<CancellationToken, Task<PermissionAnswer>> ask,
         CancellationToken cancellationToken)
     {
         switch (account.GetLevel(permission))
         {
             case PermissionLevel.AlwaysAllow:
-                return;
+                return null;
 
             case PermissionLevel.AlwaysDeny:
                 throw new OutlookPermissionDeniedException(permission, summary);
 
             case PermissionLevel.Ask:
             default:
-                if (!await ask(cancellationToken).ConfigureAwait(false))
+                var answer = await ask(cancellationToken).ConfigureAwait(false);
+                var note = NormalizeNote(answer.Note);
+                if (!answer.Allowed)
                 {
-                    throw new OutlookOperationDeclinedException($"The user declined the '{permission}' operation: {summary}");
+                    throw new OutlookOperationDeclinedException(
+                        $"The user declined the '{permission}' operation: {summary}",
+                        note);
                 }
 
-                return;
+                return note;
         }
+    }
+
+    /// <summary>
+    /// Trims the user's note and caps its length so a single approval cannot flood the model context.
+    /// </summary>
+    private static string? NormalizeNote(string? note)
+    {
+        if (string.IsNullOrWhiteSpace(note))
+        {
+            return null;
+        }
+
+        var trimmed = note.Trim();
+        return trimmed.Length <= 500 ? trimmed : trimmed[..500] + "…";
     }
 }

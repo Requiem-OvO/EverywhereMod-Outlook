@@ -117,7 +117,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     accountSettings,
                     OutlookPermission.MailRead,
                     $"List mail folders of {accountSettings.Address}",
-                    _ => Task.FromResult(true),
+                    _ => Task.FromResult(PermissionAnswer.Approved),
                     ct)
                 .ConfigureAwait(false);
 
@@ -155,7 +155,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     accountSettings,
                     OutlookPermission.MailRead,
                     $"Read mail of {accountSettings.Address}",
-                    _ => Task.FromResult(true),
+                    _ => Task.FromResult(PermissionAnswer.Approved),
                     ct)
                 .ConfigureAwait(false);
 
@@ -195,7 +195,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     accountSettings,
                     OutlookPermission.MailRead,
                     $"Read message {messageId} of {accountSettings.Address}",
-                    _ => Task.FromResult(true),
+                    _ => Task.FromResult(PermissionAnswer.Approved),
                     ct)
                 .ConfigureAwait(false);
 
@@ -268,7 +268,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             }
 
             var summary = $"Send mail from {accountSettings.Address} to {string.Join(", ", to)} — \"{ToolFormatting.Clip(subject, 80)}\"";
-            await Context.EnsureAllowedAsync(
+            var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.MailSend,
                     summary,
@@ -277,7 +277,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 .ConfigureAwait(false);
 
             await Mail.SendAsync(session, message, ct).ConfigureAwait(false);
-            return $"Message sent from {accountSettings.Address} to {string.Join(", ", to)}.";
+            return WithNote($"Message sent from {accountSettings.Address} to {string.Join(", ", to)}.", note);
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -321,7 +321,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             }
 
             var summary = $"Create a draft in {accountSettings.Address} to {string.Join(", ", to)} — \"{ToolFormatting.Clip(subject, 80)}\"";
-            await Context.EnsureAllowedAsync(
+            var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.MailWrite,
                     summary,
@@ -330,7 +330,9 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 .ConfigureAwait(false);
 
             var draft = await Mail.CreateDraftAsync(session, message, ct).ConfigureAwait(false);
-            return $"Draft created in {accountSettings.Address} with id {draft.Id}. It is in the Drafts folder and has not been sent.";
+            return WithNote(
+                $"Draft created in {accountSettings.Address} with id {draft.Id}. It is in the Drafts folder and has not been sent.",
+                note);
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -382,7 +384,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             }
 
             var summary = $"Update message {messageId} in {accountSettings.Address}: {string.Join(", ", changes)}";
-            await Context.EnsureAllowedAsync(
+            var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.MailWrite,
                     summary,
@@ -391,7 +393,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 .ConfigureAwait(false);
 
             await Mail.UpdateAsync(session, messageId, patch, ct).ConfigureAwait(false);
-            return $"Message {messageId} updated ({string.Join(", ", changes)}).";
+            return WithNote($"Message {messageId} updated ({string.Join(", ", changes)}).", note);
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -408,7 +410,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             var (accountSettings, session) = Context.Resolve(account);
 
             var summary = $"Move message {messageId} of {accountSettings.Address} to Deleted Items";
-            await Context.EnsureAllowedAsync(
+            var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.MailDelete,
                     summary,
@@ -423,7 +425,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             }
 
             await Mail.MoveAsync(session, messageId, folder.Id, ct).ConfigureAwait(false);
-            return $"Message {messageId} moved to Deleted Items.";
+            return WithNote($"Message {messageId} moved to Deleted Items.", note);
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -453,7 +455,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     accountSettings,
                     OutlookPermission.CalendarRead,
                     $"Read the calendar of {accountSettings.Address}",
-                    _ => Task.FromResult(true),
+                    _ => Task.FromResult(PermissionAnswer.Approved),
                     ct)
                 .ConfigureAwait(false);
 
@@ -492,7 +494,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     accountSettings,
                     OutlookPermission.CalendarRead,
                     $"Read event {eventId} of {accountSettings.Address}",
-                    _ => Task.FromResult(true),
+                    _ => Task.FromResult(PermissionAnswer.Approved),
                     ct)
                 .ConfigureAwait(false);
 
@@ -591,7 +593,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             var summary = $"Create event \"{ToolFormatting.Clip(subject, 80)}\" on {startAt:yyyy-MM-dd HH:mm} UTC in {accountSettings.Address}" +
                           (attendees is { Length: > 0 } ? $" with {string.Join(", ", attendees)}" : string.Empty);
 
-            await Context.EnsureAllowedAsync(
+            var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.CalendarWrite,
                     summary,
@@ -600,7 +602,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 .ConfigureAwait(false);
 
             var created = await Calendar.CreateEventAsync(session, @event, ct).ConfigureAwait(false);
-            return $"Event created with id {created.Id}.";
+            return WithNote($"Event created with id {created.Id}.", note);
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -662,7 +664,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             }
 
             var summary = $"Update event {eventId} in {accountSettings.Address}: {string.Join(", ", changes)}";
-            await Context.EnsureAllowedAsync(
+            var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.CalendarWrite,
                     summary,
@@ -671,7 +673,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 .ConfigureAwait(false);
 
             await Calendar.UpdateEventAsync(session, eventId, patch, ct).ConfigureAwait(false);
-            return $"Event {eventId} updated ({string.Join(", ", changes)}).";
+            return WithNote($"Event {eventId} updated ({string.Join(", ", changes)}).", note);
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -688,7 +690,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             var (accountSettings, session) = Context.Resolve(account);
 
             var summary = $"Delete event {eventId} of {accountSettings.Address}";
-            await Context.EnsureAllowedAsync(
+            var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.CalendarWrite,
                     summary,
@@ -697,7 +699,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 .ConfigureAwait(false);
 
             await Calendar.DeleteEventAsync(session, eventId, ct).ConfigureAwait(false);
-            return $"Event {eventId} deleted.";
+            return WithNote($"Event {eventId} deleted.", note);
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -732,7 +734,13 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     /// on purpose: unlike <c>RequestConsentAsync</c> it is never short-circuited by the host approval mode,
     /// so the mod policy stays authoritative.
     /// </summary>
-    private static async Task<bool> AskAsync(
+    /// <remarks>
+    /// The approval card also exposes the host's optional free-text box. Whatever the user types there is
+    /// returned as <see cref="PermissionAnswer.Note"/> so the tool result can carry it back to the model.
+    /// The decision itself is read from the selected option only, so typing a note can never turn a
+    /// refusal into an approval.
+    /// </remarks>
+    private static async Task<PermissionAnswer> AskAsync(
         IChatPluginUserInterface? userInterface,
         CancellationToken cancellationToken,
         string question,
@@ -762,8 +770,17 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             .ConfigureAwait(false);
 
         var answer = answers.FirstOrDefault();
-        return answer?.Selected.Contains("Allow", StringComparer.OrdinalIgnoreCase) == true;
+        return new PermissionAnswer(
+            answer?.Selected.Contains("Allow", StringComparer.OrdinalIgnoreCase) == true,
+            answer?.FreeText);
     }
+
+    /// <summary>
+    /// Appends the user's supplementary note to a tool result so the model receives what the user typed
+    /// in the approval card. Returns the result unchanged when the user left the box empty.
+    /// </summary>
+    private static string WithNote(string result, string? note) =>
+        string.IsNullOrWhiteSpace(note) ? result : $"{result}\nUser's supplementary note: {note}";
 
     /// <summary>
     /// Runs a tool body and converts expected failures into a compact, model readable error string.
@@ -776,7 +793,9 @@ public sealed class OutlookChatPlugin : ModChatPlugin
         }
         catch (OutlookOperationDeclinedException e)
         {
-            return $"Declined: {e.Message}";
+            return string.IsNullOrWhiteSpace(e.Note)
+                ? $"Declined: {e.Message}"
+                : $"Declined: {e.Message}\nUser's supplementary note: {e.Note}";
         }
         catch (OutlookPermissionDeniedException e)
         {
