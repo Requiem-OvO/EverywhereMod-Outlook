@@ -26,7 +26,7 @@
       <Readme>README.md</Readme>
     </EverywhereModLocalization>
     <EverywhereModLocalization Include="zh-hans">
-      <Name>Outlook 连接器 (Outlook Connector)</Name>
+      <Name>Outlook 连接器</Name>
       <Description>让 Everywhere 管理你的 Outlook 邮箱与日历。</Description>
       <Readme>README.zh-hans.md</Readme>
     </EverywhereModLocalization>
