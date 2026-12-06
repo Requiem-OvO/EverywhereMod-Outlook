@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="Outlook_PluginHeader" xml:space="preserve"><value>Outlook</value></data>
+  <data name="Outlook_PluginDescription" xml:space="preserve"><value>Read and manage your Outlook mail and calendar.</value></data>
+  <data name="Outlook_Settings_AccountsHeader" xml:space="preserve"><value>Connected accounts</value></data>
+  <data name="Outlook_Settings_AccountsDescription" xml:space="preserve"><value>Manage the Microsoft accounts connected to the Outlook mod and the permissions of each account.</value></data>
+  <data name="Outlook_Settings_AboutHeader" xml:space="preserve"><value>About</value></data>
+  <data name="Outlook_Settings_AboutDescription" xml:space="preserve"><value>Tokens are stored in the operating system credential store and are never written to the settings file.</value></data>
+</root>

@@ -1,0 +1,752 @@
+using System.ComponentModel;
+using System.Text;
+using System.Text.Json;
+using DynamicData;
+using Everywhere.Chat.Permissions;
+using Everywhere.Chat.Plugins;
+using Everywhere.Harness;
+using Everywhere.I18N;
+using Outlook.Authentication;
+using Outlook.Configuration;
+using Outlook.Graph;
+using Outlook.I18N;
+using Tabler.Avalonia;
+
+namespace Outlook.Tools;
+
+/// <summary>
+/// Exposes Outlook mail and calendar tools to Everywhere assistants.
+/// Every tool declares <see cref="ChatFunctionPermissions.None"/> and installs
+/// <see cref="ChatPlugin{TChatFunction}.BypassPermissionConsentHook"/> so the host tool approval layer
+/// never prompts; the mod's own per-account policy is the single approval surface.
+/// </summary>
+public sealed class OutlookChatPlugin : ModChatPlugin
+{
+    /// <inheritdoc />
+    public override IDynamicLocaleKey HeaderKey { get; } = new DynamicLocaleKey(LocaleKey.Outlook_PluginHeader);
+
+    /// <inheritdoc />
+    public override IDynamicLocaleKey DescriptionKey { get; } = new DynamicLocaleKey(LocaleKey.Outlook_PluginDescription);
+
+    /// <inheritdoc />
+    public override TablerIconKind? Icon => TablerIconKind.Mail;
+
+    public OutlookChatPlugin(ToolContext toolContext)
+        : base("outlook")
+    {
+        Context = toolContext;
+        Mail = new MailService(toolContext.Manager.Graph);
+        Calendar = new CalendarService(toolContext.Manager.Graph);
+
+        Add(ListAccounts);
+        Add(ListFolders);
+        Add(ListMessages);
+        Add(ReadMessage);
+        Add(SendMail);
+        Add(UpdateMessage);
+        Add(DeleteMessage);
+        Add(ListEvents);
+        Add(ReadEvent);
+        Add(CreateEvent);
+        Add(UpdateEvent);
+        Add(DeleteEvent);
+    }
+
+    private ToolContext Context { get; }
+
+    private MailService Mail { get; }
+
+    private CalendarService Calendar { get; }
+
+    private void Add(Delegate method) =>
+        _functionsSource.Add(new NativeChatFunction(
+            method,
+            ChatFunctionPermissions.None,
+            TablerIconKind.Mail,
+            canBypassApproval: false,
+            isExperimental: false,
+            supportsParallelInvoke: false,
+            supportsBackgrounding: false,
+            outputSpillOptions: null,
+            beforeCallHook: null,
+            permissionConsentHook: BypassPermissionConsentHook,
+            functionName: null,
+            description: null,
+            headerKey: null,
+            descriptionKey: null,
+            jsonSerializerOptions: null));
+
+    // ---------------------------------------------------------------- accounts
+
+    [ChatFunction("outlook_list_accounts")]
+    [Description("Lists the Outlook accounts connected to the Outlook mod, and which one is the default. Call this first when the user refers to 'my mail' without naming an account.")]
+    private Task<string> ListAccounts(CancellationToken cancellationToken = default)
+    {
+        var settings = Context.Manager.Settings;
+        if (settings.Accounts.Count == 0)
+        {
+            return Task.FromResult("No Outlook account is connected. Ask the user to connect one in the Outlook mod settings.");
+        }
+
+        var builder = new StringBuilder();
+        builder.AppendLine($"Connected Outlook accounts ({settings.Accounts.Count}):");
+        foreach (var account in settings.Accounts)
+        {
+            var isDefault = string.Equals(account.Id, settings.DefaultAccountId, StringComparison.OrdinalIgnoreCase);
+            var connected = Context.Manager.TryGetSession(account.Id) is not null;
+            builder.AppendLine($"- {account.Address}{(isDefault ? " (default)" : string.Empty)}{(connected ? string.Empty : " [token missing, reconnect required]")}");
+        }
+
+        return Task.FromResult(builder.ToString().TrimEnd());
+    }
+
+    // ---------------------------------------------------------------- mail read
+
+    [ChatFunction("outlook_list_folders")]
+    [Description("Lists the mail folders of an Outlook mailbox with message and unread counts. Use the returned folder id with outlook_list_messages.")]
+    private async Task<string> ListFolders(
+        [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
+        [Description("Maximum number of folders to return (1-100).")] int top = 25,
+        CancellationToken cancellationToken = default)
+    {
+        return await RunAsync(async ct =>
+        {
+            var (accountSettings, session) = Context.Resolve(account);
+            await Context.EnsureAllowedAsync(
+                    accountSettings,
+                    OutlookPermission.MailRead,
+                    $"List mail folders of {accountSettings.Address}",
+                    _ => Task.FromResult(true),
+                    ct)
+                .ConfigureAwait(false);
+
+            var folders = await Mail.ListFoldersAsync(session, top, ct).ConfigureAwait(false);
+            if (folders.Count == 0)
+            {
+                return "This mailbox has no mail folders.";
+            }
+
+            var builder = new StringBuilder();
+            builder.AppendLine($"Mail folders of {accountSettings.Address} ({folders.Count}):");
+            foreach (var folder in folders)
+            {
+                builder.AppendLine($"- id={folder.Id} | {folder.DisplayName} | total={folder.TotalItemCount ?? 0} | unread={folder.UnreadItemCount ?? 0}");
+            }
+
+            return builder.ToString().TrimEnd();
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    [ChatFunction("outlook_list_messages")]
+    [Description("Lists Outlook messages, newest first. Supports a full-text search and an unread-only filter. Returns message ids for outlook_read_message and outlook_update_message.")]
+    private async Task<string> ListMessages(
+        [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
+        [Description("Mail folder id from outlook_list_folders. Omit to search the whole mailbox.")] string? folderId = null,
+        [Description("Full-text search keywords, for example a sender name or subject fragment.")] string? search = null,
+        [Description("When true, only unread messages are returned.")] bool unreadOnly = false,
+        [Description("Maximum number of messages to return (1-50).")] int top = 20,
+        CancellationToken cancellationToken = default)
+    {
+        return await RunAsync(async ct =>
+        {
+            var (accountSettings, session) = Context.Resolve(account);
+            await Context.EnsureAllowedAsync(
+                    accountSettings,
+                    OutlookPermission.MailRead,
+                    $"Read mail of {accountSettings.Address}",
+                    _ => Task.FromResult(true),
+                    ct)
+                .ConfigureAwait(false);
+
+            var messages = await Mail.ListMessagesAsync(session, folderId, search, unreadOnly, top, ct).ConfigureAwait(false);
+            if (messages.Count == 0)
+            {
+                return "No message matched.";
+            }
+
+            var builder = new StringBuilder();
+            builder.AppendLine($"{messages.Count} message(s) in {accountSettings.Address}:");
+            foreach (var message in messages)
+            {
+                builder.AppendLine(
+                    $"- id={message.Id} | {ToolFormatting.Timestamp(message.ReceivedDateTime)} | " +
+                    $"from={ToolFormatting.Party(message.From)} | " +
+                    $"{(message.IsRead == true ? "read" : "UNREAD")} | " +
+                    $"subject={ToolFormatting.Clip(message.Subject, 120)}");
+            }
+
+            return builder.ToString().TrimEnd();
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    [ChatFunction("outlook_read_message")]
+    [Description("Reads one Outlook message including its full body text, recipients and metadata.")]
+    private async Task<string> ReadMessage(
+        [Description("The message id returned by outlook_list_messages.")] string messageId,
+        [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
+        [Description("Maximum number of body characters to return (1-20000).")] int maxBodyChars = 4000,
+        CancellationToken cancellationToken = default)
+    {
+        return await RunAsync(async ct =>
+        {
+            var (accountSettings, session) = Context.Resolve(account);
+            await Context.EnsureAllowedAsync(
+                    accountSettings,
+                    OutlookPermission.MailRead,
+                    $"Read message {messageId} of {accountSettings.Address}",
+                    _ => Task.FromResult(true),
+                    ct)
+                .ConfigureAwait(false);
+
+            var message = await Mail.GetMessageAsync(session, messageId, ct).ConfigureAwait(false);
+
+            var builder = new StringBuilder();
+            builder.AppendLine($"Account: {accountSettings.Address}");
+            builder.AppendLine($"Id: {message.Id}");
+            builder.AppendLine($"Subject: {message.Subject}");
+            builder.AppendLine($"From: {ToolFormatting.Party(message.From)}");
+            builder.AppendLine($"To: {ToolFormatting.Recipients(message.ToRecipients)}");
+            if (message.CcRecipients is { Count: > 0 })
+            {
+                builder.AppendLine($"Cc: {ToolFormatting.Recipients(message.CcRecipients)}");
+            }
+
+            builder.AppendLine($"Received: {ToolFormatting.Timestamp(message.ReceivedDateTime)}");
+            builder.AppendLine($"Read: {(message.IsRead == true ? "yes" : "no")}");
+            builder.AppendLine($"Attachments: {(message.HasAttachments == true ? "yes" : "no")}");
+            if (!string.IsNullOrWhiteSpace(message.WebLink))
+            {
+                builder.AppendLine($"WebLink: {message.WebLink}");
+            }
+
+            builder.AppendLine("--- Body ---");
+            builder.Append(ToolFormatting.Clip(ToolFormatting.PlainText(message.Body), Math.Clamp(maxBodyChars, 1, 20000)));
+            return builder.ToString();
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    // ---------------------------------------------------------------- mail write
+
+    [ChatFunction("outlook_send_mail")]
+    [Description("Sends an Outlook message. Always confirm the recipients, subject and body with the user before calling this.")]
+    private async Task<string> SendMail(
+        [Description("Recipient email addresses. Multiple addresses are allowed.")] string[] to,
+        [Description("Subject line.")] string subject,
+        [Description("Message body. Plain text unless bodyIsHtml is true.")] string body,
+        [Description("Optional CC email addresses.")] string[]? cc = null,
+        [Description("Optional BCC email addresses.")] string[]? bcc = null,
+        [Description("When true, body is interpreted as HTML.")] bool bodyIsHtml = false,
+        [Description("Email address or account id of the sending account. Omit to use the default account.")] string? account = null,
+        [FromChatServices] IChatPluginUserInterface? userInterface = null,
+        CancellationToken cancellationToken = default)
+    {
+        return await RunAsync(async ct =>
+        {
+            if (to.Length == 0)
+            {
+                throw new OutlookToolException("At least one recipient is required.");
+            }
+
+            var (accountSettings, session) = Context.Resolve(account);
+
+            var message = new GraphMessage
+            {
+                Subject = subject,
+                Body = new GraphItemBody { ContentType = bodyIsHtml ? "HTML" : "Text", Content = body },
+                ToRecipients = to.Select(BuildRecipient).ToList()
+            };
+
+            if (cc is { Length: > 0 })
+            {
+                message.CcRecipients = cc.Select(BuildRecipient).ToList();
+            }
+
+            if (bcc is { Length: > 0 })
+            {
+                message.BccRecipients = bcc.Select(BuildRecipient).ToList();
+            }
+
+            var summary = $"Send mail from {accountSettings.Address} to {string.Join(", ", to)} — \"{ToolFormatting.Clip(subject, 80)}\"";
+            await Context.EnsureAllowedAsync(
+                    accountSettings,
+                    OutlookPermission.MailSend,
+                    summary,
+                    ct2 => AskAsync(userInterface, ct2, "Send this Outlook message?", BuildSendPreview(accountSettings, message)),
+                    ct)
+                .ConfigureAwait(false);
+
+            await Mail.SendAsync(session, message, ct).ConfigureAwait(false);
+            return $"Message sent from {accountSettings.Address} to {string.Join(", ", to)}.";
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    [ChatFunction("outlook_update_message")]
+    [Description("Updates an Outlook message: mark it read/unread, replace its categories, or change its importance. Only the provided fields are changed.")]
+    private async Task<string> UpdateMessage(
+        [Description("The message id returned by outlook_list_messages.")] string messageId,
+        [Description("Set the read state. Omit to leave it unchanged.")] bool? isRead = null,
+        [Description("Replace the categories with this list. Omit to leave them unchanged.")] string[]? categories = null,
+        [Description("One of low, normal or high. Omit to leave it unchanged.")] string? importance = null,
+        [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
+        [FromChatServices] IChatPluginUserInterface? userInterface = null,
+        CancellationToken cancellationToken = default)
+    {
+        return await RunAsync(async ct =>
+        {
+            if (isRead is null && categories is null && importance is null)
+            {
+                throw new OutlookToolException("Provide at least one of isRead, categories or importance.");
+            }
+
+            var (accountSettings, session) = Context.Resolve(account);
+
+            var patch = new GraphMessage();
+            var changes = new List<string>();
+
+            if (isRead is { } read)
+            {
+                patch.IsRead = read;
+                changes.Add(read ? "mark as read" : "mark as unread");
+            }
+
+            if (categories is not null)
+            {
+                patch.Categories = categories.ToList();
+                changes.Add($"categories=[{string.Join(", ", categories)}]");
+            }
+
+            if (importance is not null)
+            {
+                var normalized = importance.Trim().ToLowerInvariant();
+                if (normalized is not ("low" or "normal" or "high"))
+                {
+                    throw new OutlookToolException("importance must be one of low, normal, high.");
+                }
+
+                patch.Importance = normalized;
+                changes.Add($"importance={normalized}");
+            }
+
+            var summary = $"Update message {messageId} in {accountSettings.Address}: {string.Join(", ", changes)}";
+            await Context.EnsureAllowedAsync(
+                    accountSettings,
+                    OutlookPermission.MailWrite,
+                    summary,
+                    ct2 => AskAsync(userInterface, ct2, "Apply this Outlook change?", summary),
+                    ct)
+                .ConfigureAwait(false);
+
+            await Mail.UpdateAsync(session, messageId, patch, ct).ConfigureAwait(false);
+            return $"Message {messageId} updated ({string.Join(", ", changes)}).";
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    [ChatFunction("outlook_delete_message")]
+    [Description("Deletes an Outlook message by moving it to the Deleted Items folder. The message stays recoverable; it is never permanently removed.")]
+    private async Task<string> DeleteMessage(
+        [Description("The message id returned by outlook_list_messages.")] string messageId,
+        [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
+        [FromChatServices] IChatPluginUserInterface? userInterface = null,
+        CancellationToken cancellationToken = default)
+    {
+        return await RunAsync(async ct =>
+        {
+            var (accountSettings, session) = Context.Resolve(account);
+
+            var summary = $"Move message {messageId} of {accountSettings.Address} to Deleted Items";
+            await Context.EnsureAllowedAsync(
+                    accountSettings,
+                    OutlookPermission.MailDelete,
+                    summary,
+                    ct2 => AskAsync(userInterface, ct2, "Delete this Outlook message?", summary),
+                    ct)
+                .ConfigureAwait(false);
+
+            var folder = await Mail.GetDeletedItemsFolderAsync(session, ct).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(folder.Id))
+            {
+                throw new OutlookToolException("Could not resolve the Deleted Items folder of this mailbox.");
+            }
+
+            await Mail.MoveAsync(session, messageId, folder.Id, ct).ConfigureAwait(false);
+            return $"Message {messageId} moved to Deleted Items.";
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    // ---------------------------------------------------------------- calendar
+
+    [ChatFunction("outlook_list_events")]
+    [Description("Lists Outlook calendar events in a time window. Defaults to the next 7 days when no window is given.")]
+    private async Task<string> ListEvents(
+        [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
+        [Description("Window start as an ISO 8601 timestamp, for example 2026-12-07T00:00:00Z.")] string? start = null,
+        [Description("Window end as an ISO 8601 timestamp.")] string? end = null,
+        [Description("Maximum number of events to return (1-100).")] int top = 50,
+        CancellationToken cancellationToken = default)
+    {
+        return await RunAsync(async ct =>
+        {
+            var (accountSettings, session) = Context.Resolve(account);
+
+            var from = ToolFormatting.ParseOptionalDateTime(start, "start") ?? DateTimeOffset.UtcNow;
+            var to = ToolFormatting.ParseOptionalDateTime(end, "end") ?? from.AddDays(7);
+            if (to <= from)
+            {
+                throw new OutlookToolException("end must be later than start.");
+            }
+
+            await Context.EnsureAllowedAsync(
+                    accountSettings,
+                    OutlookPermission.CalendarRead,
+                    $"Read the calendar of {accountSettings.Address}",
+                    _ => Task.FromResult(true),
+                    ct)
+                .ConfigureAwait(false);
+
+            var events = await Calendar.ListEventsAsync(session, from, to, top, ct).ConfigureAwait(false);
+            if (events.Count == 0)
+            {
+                return $"No event between {from:yyyy-MM-dd HH:mm} and {to:yyyy-MM-dd HH:mm} UTC.";
+            }
+
+            var builder = new StringBuilder();
+            builder.AppendLine($"{events.Count} event(s) in {accountSettings.Address} between {from:yyyy-MM-dd HH:mm} and {to:yyyy-MM-dd HH:mm} UTC:");
+            foreach (var item in events)
+            {
+                builder.AppendLine(
+                    $"- id={item.Id} | {ToolFormatting.DateTime(item.Start)} → {ToolFormatting.DateTime(item.End)} | " +
+                    $"{(item.IsAllDay == true ? "all-day | " : string.Empty)}" +
+                    $"subject={ToolFormatting.Clip(item.Subject, 100)}" +
+                    (item.Location?.DisplayName is { Length: > 0 } location ? $" | location={location}" : string.Empty));
+            }
+
+            return builder.ToString().TrimEnd();
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    [ChatFunction("outlook_read_event")]
+    [Description("Reads one Outlook calendar event including its description, attendees and recurrence.")]
+    private async Task<string> ReadEvent(
+        [Description("The event id returned by outlook_list_events.")] string eventId,
+        [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
+        CancellationToken cancellationToken = default)
+    {
+        return await RunAsync(async ct =>
+        {
+            var (accountSettings, session) = Context.Resolve(account);
+            await Context.EnsureAllowedAsync(
+                    accountSettings,
+                    OutlookPermission.CalendarRead,
+                    $"Read event {eventId} of {accountSettings.Address}",
+                    _ => Task.FromResult(true),
+                    ct)
+                .ConfigureAwait(false);
+
+            var item = await Calendar.GetEventAsync(session, eventId, ct).ConfigureAwait(false);
+
+            var builder = new StringBuilder();
+            builder.AppendLine($"Account: {accountSettings.Address}");
+            builder.AppendLine($"Id: {item.Id}");
+            builder.AppendLine($"Subject: {item.Subject}");
+            builder.AppendLine($"Start: {ToolFormatting.DateTime(item.Start)}");
+            builder.AppendLine($"End: {ToolFormatting.DateTime(item.End)}");
+            builder.AppendLine($"All day: {(item.IsAllDay == true ? "yes" : "no")}");
+            builder.AppendLine($"Location: {item.Location?.DisplayName}");
+            builder.AppendLine($"Organizer: {ToolFormatting.Party(item.Organizer)}");
+
+            if (item.Attendees is { Count: > 0 })
+            {
+                builder.AppendLine("Attendees:");
+                foreach (var attendee in item.Attendees)
+                {
+                    builder.AppendLine($"  - {attendee.EmailAddress?.Address} ({attendee.Type}, {attendee.Status?.Response})");
+                }
+            }
+
+            if (item.Recurrence is { } recurrence)
+            {
+                builder.AppendLine($"Recurrence: {recurrence.Pattern?.Type} every {recurrence.Pattern?.Interval ?? 1}, range {recurrence.Range?.Type} from {recurrence.Range?.StartDate}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(item.WebLink))
+            {
+                builder.AppendLine($"WebLink: {item.WebLink}");
+            }
+
+            var body = ToolFormatting.PlainText(item.Body);
+            if (!string.IsNullOrWhiteSpace(body))
+            {
+                builder.AppendLine("--- Body ---");
+                builder.Append(ToolFormatting.Clip(body, 4000));
+            }
+
+            return builder.ToString();
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    [ChatFunction("outlook_create_event")]
+    [Description("Creates an Outlook calendar event. Always confirm the time, attendees and subject with the user before calling this.")]
+    private async Task<string> CreateEvent(
+        [Description("Event title.")] string subject,
+        [Description("Start as an ISO 8601 timestamp, for example 2026-12-07T09:00:00Z.")] string start,
+        [Description("End as an ISO 8601 timestamp.")] string end,
+        [Description("Optional location.")] string? location = null,
+        [Description("Optional attendee email addresses.")] string[]? attendees = null,
+        [Description("Optional plain-text description.")] string? body = null,
+        [Description("When true, the event lasts the whole day.")] bool isAllDay = false,
+        [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
+        [FromChatServices] IChatPluginUserInterface? userInterface = null,
+        CancellationToken cancellationToken = default)
+    {
+        return await RunAsync(async ct =>
+        {
+            var startAt = ToolFormatting.ParseDateTime(start, "start");
+            var endAt = ToolFormatting.ParseDateTime(end, "end");
+            if (endAt <= startAt)
+            {
+                throw new OutlookToolException("end must be later than start.");
+            }
+
+            var (accountSettings, session) = Context.Resolve(account);
+
+            var @event = new GraphEvent
+            {
+                Subject = subject,
+                Start = new GraphDateTimeTimeZone { DateTime = startAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = "UTC" },
+                End = new GraphDateTimeTimeZone { DateTime = endAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = "UTC" },
+                IsAllDay = isAllDay
+            };
+
+            if (!string.IsNullOrWhiteSpace(location))
+            {
+                @event.Location = new GraphLocation { DisplayName = location };
+            }
+
+            if (!string.IsNullOrWhiteSpace(body))
+            {
+                @event.Body = new GraphItemBody { ContentType = "Text", Content = body };
+            }
+
+            if (attendees is { Length: > 0 })
+            {
+                @event.Attendees = attendees
+                    .Select(a => new GraphAttendee { EmailAddress = new GraphEmailAddress { Address = a }, Type = "required" })
+                    .ToList();
+            }
+
+            var summary = $"Create event \"{ToolFormatting.Clip(subject, 80)}\" on {startAt:yyyy-MM-dd HH:mm} UTC in {accountSettings.Address}" +
+                          (attendees is { Length: > 0 } ? $" with {string.Join(", ", attendees)}" : string.Empty);
+
+            await Context.EnsureAllowedAsync(
+                    accountSettings,
+                    OutlookPermission.CalendarWrite,
+                    summary,
+                    ct2 => AskAsync(userInterface, ct2, "Create this Outlook event?", summary),
+                    ct)
+                .ConfigureAwait(false);
+
+            var created = await Calendar.CreateEventAsync(session, @event, ct).ConfigureAwait(false);
+            return $"Event created with id {created.Id}.";
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    [ChatFunction("outlook_update_event")]
+    [Description("Updates an Outlook calendar event. Only the provided fields are changed.")]
+    private async Task<string> UpdateEvent(
+        [Description("The event id returned by outlook_list_events.")] string eventId,
+        [Description("New title. Omit to leave it unchanged.")] string? subject = null,
+        [Description("New start as an ISO 8601 timestamp. Omit to leave it unchanged.")] string? start = null,
+        [Description("New end as an ISO 8601 timestamp. Omit to leave it unchanged.")] string? end = null,
+        [Description("New location. Omit to leave it unchanged.")] string? location = null,
+        [Description("New plain-text description. Omit to leave it unchanged.")] string? body = null,
+        [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
+        [FromChatServices] IChatPluginUserInterface? userInterface = null,
+        CancellationToken cancellationToken = default)
+    {
+        return await RunAsync(async ct =>
+        {
+            if (subject is null && start is null && end is null && location is null && body is null)
+            {
+                throw new OutlookToolException("Provide at least one field to update.");
+            }
+
+            var (accountSettings, session) = Context.Resolve(account);
+
+            var patch = new GraphEvent();
+            var changes = new List<string>();
+
+            if (subject is not null)
+            {
+                patch.Subject = subject;
+                changes.Add($"subject=\"{ToolFormatting.Clip(subject, 60)}\"");
+            }
+
+            if (start is not null)
+            {
+                var startAt = ToolFormatting.ParseDateTime(start, "start");
+                patch.Start = new GraphDateTimeTimeZone { DateTime = startAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = "UTC" };
+                changes.Add($"start={startAt:yyyy-MM-dd HH:mm} UTC");
+            }
+
+            if (end is not null)
+            {
+                var endAt = ToolFormatting.ParseDateTime(end, "end");
+                patch.End = new GraphDateTimeTimeZone { DateTime = endAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = "UTC" };
+                changes.Add($"end={endAt:yyyy-MM-dd HH:mm} UTC");
+            }
+
+            if (location is not null)
+            {
+                patch.Location = new GraphLocation { DisplayName = location };
+                changes.Add($"location=\"{ToolFormatting.Clip(location, 60)}\"");
+            }
+
+            if (body is not null)
+            {
+                patch.Body = new GraphItemBody { ContentType = "Text", Content = body };
+                changes.Add("body");
+            }
+
+            var summary = $"Update event {eventId} in {accountSettings.Address}: {string.Join(", ", changes)}";
+            await Context.EnsureAllowedAsync(
+                    accountSettings,
+                    OutlookPermission.CalendarWrite,
+                    summary,
+                    ct2 => AskAsync(userInterface, ct2, "Apply this Outlook event change?", summary),
+                    ct)
+                .ConfigureAwait(false);
+
+            await Calendar.UpdateEventAsync(session, eventId, patch, ct).ConfigureAwait(false);
+            return $"Event {eventId} updated ({string.Join(", ", changes)}).";
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    [ChatFunction("outlook_delete_event")]
+    [Description("Deletes an Outlook calendar event. Attendees receive a cancellation notice.")]
+    private async Task<string> DeleteEvent(
+        [Description("The event id returned by outlook_list_events.")] string eventId,
+        [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
+        [FromChatServices] IChatPluginUserInterface? userInterface = null,
+        CancellationToken cancellationToken = default)
+    {
+        return await RunAsync(async ct =>
+        {
+            var (accountSettings, session) = Context.Resolve(account);
+
+            var summary = $"Delete event {eventId} of {accountSettings.Address}";
+            await Context.EnsureAllowedAsync(
+                    accountSettings,
+                    OutlookPermission.CalendarWrite,
+                    summary,
+                    ct2 => AskAsync(userInterface, ct2, "Delete this Outlook event?", summary),
+                    ct)
+                .ConfigureAwait(false);
+
+            await Calendar.DeleteEventAsync(session, eventId, ct).ConfigureAwait(false);
+            return $"Event {eventId} deleted.";
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private static GraphRecipient BuildRecipient(string address) =>
+        new() { EmailAddress = new GraphEmailAddress { Address = address.Trim() } };
+
+    private static string BuildSendPreview(OutlookAccountSettings account, GraphMessage message)
+    {
+        var builder = new StringBuilder();
+        builder.AppendLine($"From: {account.Address}");
+        builder.AppendLine($"To: {ToolFormatting.Recipients(message.ToRecipients)}");
+        if (message.CcRecipients is { Count: > 0 })
+        {
+            builder.AppendLine($"Cc: {ToolFormatting.Recipients(message.CcRecipients)}");
+        }
+
+        if (message.BccRecipients is { Count: > 0 })
+        {
+            builder.AppendLine($"Bcc: {ToolFormatting.Recipients(message.BccRecipients)}");
+        }
+
+        builder.AppendLine($"Subject: {message.Subject}");
+        builder.AppendLine("--- Body ---");
+        builder.Append(ToolFormatting.Clip(message.Body?.Content, 1500));
+        return builder.ToString();
+    }
+
+    /// <summary>
+    /// Asks the user through the chat UI. <see cref="IChatPluginUserInterface.AskQuestionAsync"/> is used
+    /// on purpose: unlike <c>RequestConsentAsync</c> it is never short-circuited by the host approval mode,
+    /// so the mod policy stays authoritative.
+    /// </summary>
+    private static async Task<bool> AskAsync(
+        IChatPluginUserInterface? userInterface,
+        CancellationToken cancellationToken,
+        string question,
+        string detail)
+    {
+        if (userInterface is null)
+        {
+            throw new OutlookToolException(
+                "This operation requires the user's confirmation, but no chat interface is available (the tool may be running in the background). Ask the user to run it in the foreground.");
+        }
+
+        var answers = await userInterface.AskQuestionAsync(
+                [
+                    new ChatPluginQuestion
+                    {
+                        Id = "confirm",
+                        Question = $"{question}\n\n{detail}",
+                        MultiSelect = false,
+                        Options =
+                        [
+                            new ChatPluginQuestionOption { Content = "Allow", Description = "Perform the operation once." },
+                            new ChatPluginQuestionOption { Content = "Deny", Description = "Do not perform the operation." }
+                        ]
+                    }
+                ],
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        var answer = answers.FirstOrDefault();
+        return answer?.Selected.Contains("Allow", StringComparer.OrdinalIgnoreCase) == true;
+    }
+
+    /// <summary>
+    /// Runs a tool body and converts expected failures into a compact, model readable error string.
+    /// </summary>
+    private static async Task<string> RunAsync(Func<CancellationToken, Task<string>> body, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await body(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OutlookOperationDeclinedException e)
+        {
+            return $"Declined: {e.Message}";
+        }
+        catch (OutlookPermissionDeniedException e)
+        {
+            return $"Denied by the user's Outlook permission settings: {e.Message}";
+        }
+        catch (OutlookToolException e)
+        {
+            return $"Error: {e.Message}";
+        }
+        catch (OutlookAuthenticationException e)
+        {
+            return $"Authentication error: {e.Message}";
+        }
+        catch (GraphException e)
+        {
+            return $"Microsoft Graph error: {e.Message}";
+        }
+        catch (OperationCanceledException)
+        {
+            return "The operation was cancelled.";
+        }
+        catch (HttpRequestException e)
+        {
+            return $"Network error while contacting Microsoft Graph: {e.Message}";
+        }
+    }
+}

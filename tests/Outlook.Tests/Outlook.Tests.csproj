@@ -1,0 +1,24 @@
+<Project Sdk="Everywhere.Modding.Sdk/1.0.0-beta.3">
+
+  <PropertyGroup>
+    <EverywhereModRole>Test</EverywhereModRole>
+    <EverywhereTestedMod>../../Outlook.csproj</EverywhereTestedMod>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>Outlook.Tests</RootNamespace>
+    <AssemblyName>Outlook.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CS1591;CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Everywhere.Modding.Testing.NUnit" Version="1.0.0-beta.3" />
+    <PackageReference Include="NUnit" Version="5.0.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.1.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Outlook.csproj" />
+  </ItemGroup>
+
+</Project>

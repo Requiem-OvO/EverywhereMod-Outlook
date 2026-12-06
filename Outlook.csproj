@@ -1,0 +1,39 @@
+<Project Sdk="Everywhere.Modding.Sdk/1.0.0-beta.3">
+
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+    <RootNamespace>Outlook</RootNamespace>
+    <AssemblyName>Outlook</AssemblyName>
+    <EverywhereModId>io.github.requiem-ovo.outlook</EverywhereModId>
+    <EverywhereModCategory>productivity</EverywhereModCategory>
+    <EverywhereModEntryType>Outlook.OutlookMod</EverywhereModEntryType>
+    <EverywhereModAuthor>Requiem-OvO</EverywhereModAuthor>
+    <EverywhereModHomepage>https://github.com/Requiem-OvO/EverywhereMod-Outlook</EverywhereModHomepage>
+    <EverywhereModRepository>https://github.com/Requiem-OvO/EverywhereMod-Outlook</EverywhereModRepository>
+    <EverywhereModLicense>AGPL-3.0-only</EverywhereModLicense>
+    <EverywhereModLicenseFile>LICENSE</EverywhereModLicenseFile>
+    <EverywhereModIcon>Assets/Icon.svg</EverywhereModIcon>
+    <EverywhereI18NNamespace>Outlook.I18N</EverywhereI18NNamespace>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- Keep developer tooling out of the mod assembly and package. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tools/**;tests/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EverywhereModLocalization Include="en">
+      <Name>Outlook</Name>
+      <Description>Let Everywhere manage your Outlook mail and calendar.</Description>
+      <Readme>README.md</Readme>
+    </EverywhereModLocalization>
+    <EverywhereModLocalization Include="zh-hans">
+      <Name>Outlook</Name>
+      <Description>让 Everywhere 管理你的 Outlook 邮箱与日历。</Description>
+      <Readme>README.zh-hans.md</Readme>
+    </EverywhereModLocalization>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

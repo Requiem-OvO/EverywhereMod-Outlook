@@ -1,0 +1,8 @@
+Everywhere.local.props
+tests/**/Everywhere.local.props
+bin/
+obj/
+.vs/
+.idea/
+*.user
+artifacts/

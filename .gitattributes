@@ -1,0 +1,33 @@
+# Normalize line endings on commit so the repository stays consistent on every platform.
+* text=auto eol=lf
+
+# C# / MSBuild / XML
+*.cs      text eol=lf diff=csharp
+*.csproj  text eol=lf
+*.props   text eol=lf
+*.targets text eol=lf
+*.sln     text eol=crlf
+*.slnx    text eol=lf
+*.config  text eol=lf
+*.resx    text eol=lf
+*.axaml   text eol=lf
+*.xaml    text eol=lf
+
+# Scripts and docs
+*.ps1     text eol=crlf
+*.cmd     text eol=crlf
+*.bat     text eol=crlf
+*.sh      text eol=lf
+*.md      text eol=lf
+*.json    text eol=lf
+*.yml     text eol=lf
+*.yaml    text eol=lf
+
+# Binary assets must never be line-ending converted.
+*.png     binary
+*.jpg     binary
+*.jpeg    binary
+*.webp    binary
+*.ico     binary
+*.zip     binary
+*.nupkg   binary
