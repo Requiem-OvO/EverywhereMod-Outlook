@@ -125,11 +125,16 @@ public sealed class GraphEvent
     public GraphRecipient? Organizer { get; set; }
     public bool? IsAllDay { get; set; }
     public bool? IsCancelled { get; set; }
+    /// <summary>Whether a reminder is armed. Writing <see cref="ReminderMinutesBeforeStart"/> alone has no effect.</summary>
+    public bool? IsReminderOn { get; set; }
+    /// <summary>Minutes before the start at which the reminder fires. Graph accepts 0 to 42300.</summary>
+    public int? ReminderMinutesBeforeStart { get; set; }
     public bool? IsOnlineMeeting { get; set; }
     public string? OnlineMeetingUrl { get; set; }
     public string? WebLink { get; set; }
     public string? ChangeKey { get; set; }
-    public string? Categories { get; set; }
+    /// <summary>Graph returns this as a string collection, for example <c>["Red category"]</c>.</summary>
+    public List<string>? Categories { get; set; }
     public string? Sensitivity { get; set; }
     public string? ShowAs { get; set; }
     public GraphRecurrence? Recurrence { get; set; }

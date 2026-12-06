@@ -103,16 +103,22 @@ public static class ToolFormatting
         recipient?.EmailAddress?.Address ?? recipient?.EmailAddress?.Name ?? string.Empty;
 
     /// <summary>
-    /// Converts an ISO timestamp into a compact UTC representation.
+    /// Converts an ISO timestamp into the machine's local time zone.
     /// </summary>
     public static string Timestamp(string? iso) =>
         DateTimeOffset.TryParse(iso, out var value)
-            ? value.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'")
+            ? RenderLocal(value)
             : iso ?? string.Empty;
 
     /// <summary>
-    /// Renders a Graph date/time zone pair.
+    /// Renders a Graph date/time zone pair in the machine's local time zone.
     /// </summary>
+    /// <remarks>
+    /// Graph answers with the wall-clock reading plus the zone it belongs to, and often normalizes to
+    /// UTC. Rendering that verbatim would make "15:00 Beijing time" appear as "07:00 UTC", so the model
+    /// could report the wrong time back to the user. Converting to the local zone keeps the value
+    /// aligned with how the user speaks.
+    /// </remarks>
     public static string DateTime(GraphDateTimeTimeZone? value)
     {
         if (value?.DateTime is null)
@@ -120,7 +126,61 @@ public static class ToolFormatting
             return string.Empty;
         }
 
-        return string.IsNullOrWhiteSpace(value.TimeZone) ? value.DateTime : $"{value.DateTime} ({value.TimeZone})";
+        return TryToInstant(value.DateTime, value.TimeZone, out var instant)
+            ? RenderLocal(instant)
+            : string.IsNullOrWhiteSpace(value.TimeZone)
+                ? value.DateTime
+                : $"{value.DateTime} ({value.TimeZone})";
+    }
+
+    /// <summary>
+    /// Renders an instant in the machine's local time zone, always naming the zone so the model can
+    /// tell the user which time is meant.
+    /// </summary>
+    public static string RenderLocal(DateTimeOffset instant)
+    {
+        var local = TimeZoneInfo.ConvertTime(instant, TimeZoneInfo.Local);
+        return $"{local:yyyy-MM-dd HH:mm} ({TimeZoneInfo.Local.Id})";
+    }
+
+    /// <summary>
+    /// Combines a wall-clock reading with the zone it belongs to into an absolute instant.
+    /// </summary>
+    /// <returns><see langword="false"/> when the zone is missing or unknown, so callers can fall back to the raw value.</returns>
+    private static bool TryToInstant(string wallClock, string? timeZone, out DateTimeOffset instant)
+    {
+        instant = default;
+
+        if (!System.DateTime.TryParse(
+                wallClock,
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None,
+                out var parsed))
+        {
+            return false;
+        }
+
+        var unspecified = System.DateTime.SpecifyKind(parsed, DateTimeKind.Unspecified);
+
+        // A missing zone is ambiguous; Graph always sends one, so treat it as UTC rather than guessing local.
+        if (string.IsNullOrWhiteSpace(timeZone))
+        {
+            instant = new DateTimeOffset(unspecified, TimeSpan.Zero);
+            return true;
+        }
+
+        TimeZoneInfo zone;
+        try
+        {
+            zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone.Trim());
+        }
+        catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            return false;
+        }
+
+        instant = new DateTimeOffset(unspecified, zone.GetUtcOffset(unspecified));
+        return true;
     }
 
     /// <summary>
@@ -159,6 +219,60 @@ public static class ToolFormatting
         }
 
         throw new OutlookToolException($"Could not parse '{value}' for {parameterName}. Use an ISO 8601 value such as 2026-12-07T09:00:00Z.");
+    }
+
+    /// <summary>
+    /// Parses a date/time value and keeps only its wall-clock reading, without shifting it to UTC.
+    /// </summary>
+    /// <remarks>
+    /// Used together with <see cref="ResolveTimeZone"/>: the caller decides which time zone the
+    /// wall-clock reading belongs to, so "2026-12-09T18:00:00" can mean 18:00 in the user's own zone.
+    /// An explicit offset in the input is accepted and only its wall-clock component is kept.
+    /// </remarks>
+    public static System.DateTime ParseWallClock(string value, string parameterName)
+    {
+        if (System.DateTime.TryParse(
+                value,
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None,
+                out var parsed))
+        {
+            return parsed;
+        }
+
+        throw new OutlookToolException(
+            $"Could not parse '{value}' for {parameterName}. Use an ISO 8601 value such as 2026-12-07T09:00:00Z.");
+    }
+
+    /// <summary>
+    /// Resolves a user supplied time zone into the id Microsoft Graph expects, or "UTC" when none is given.
+    /// </summary>
+    /// <remarks>
+    /// Both Windows ids (<c>China Standard Time</c>) and IANA ids (<c>Asia/Shanghai</c>) are accepted;
+    /// .NET translates between them, and the resolved id is what gets sent to Graph.
+    /// </remarks>
+    public static string ResolveTimeZone(string? timeZone)
+    {
+        if (string.IsNullOrWhiteSpace(timeZone))
+        {
+            return "UTC";
+        }
+
+        var id = timeZone.Trim();
+        if (string.Equals(id, "UTC", StringComparison.OrdinalIgnoreCase))
+        {
+            return "UTC";
+        }
+
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(id).Id;
+        }
+        catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            throw new OutlookToolException(
+                $"Unknown time zone '{timeZone}'. Use a Windows id such as 'China Standard Time' or an IANA id such as 'Asia/Shanghai'.");
+        }
     }
 
     /// <summary>

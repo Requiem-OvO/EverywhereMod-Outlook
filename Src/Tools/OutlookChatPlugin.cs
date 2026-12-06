@@ -139,7 +139,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     }
 
     [ChatFunction("outlook_list_messages")]
-    [Description("Lists Outlook messages, newest first. Supports a full-text search and an unread-only filter. Returns message ids for outlook_read_message and outlook_update_message.")]
+    [Description("Lists Outlook messages, newest first. Supports a full-text search and an unread-only filter. Returns message ids for outlook_read_message and outlook_update_message. Search and unreadOnly cannot be combined; search wins and results are ordered by relevance rather than by date.")]
     private async Task<string> ListMessages(
         [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
         [Description("Mail folder id from outlook_list_folders. Omit to search the whole mailbox.")] string? folderId = null,
@@ -167,6 +167,14 @@ public sealed class OutlookChatPlugin : ModChatPlugin
 
             var builder = new StringBuilder();
             builder.AppendLine($"{messages.Count} message(s) in {accountSettings.Address}:");
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                builder.AppendLine(
+                    unreadOnly
+                        ? "(ordered by relevance; unreadOnly was ignored because Microsoft Graph cannot combine $search with $filter)"
+                        : "(ordered by relevance)");
+            }
+
             foreach (var message in messages)
             {
                 builder.AppendLine(
@@ -383,7 +391,8 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 changes.Add($"importance={normalized}");
             }
 
-            var summary = $"Update message {messageId} in {accountSettings.Address}: {string.Join(", ", changes)}";
+            var current = await TryReadMessageSummaryAsync(session, messageId, ct).ConfigureAwait(false);
+            var summary = $"Update {DescribeMessage(current, messageId, accountSettings.Address)}: {string.Join(", ", changes)}";
             var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.MailWrite,
@@ -409,7 +418,8 @@ public sealed class OutlookChatPlugin : ModChatPlugin
         {
             var (accountSettings, session) = Context.Resolve(account);
 
-            var summary = $"Move message {messageId} of {accountSettings.Address} to Deleted Items";
+            var current = await TryReadMessageSummaryAsync(session, messageId, ct).ConfigureAwait(false);
+            var summary = $"Move {DescribeMessage(current, messageId, accountSettings.Address)} to Deleted Items";
             var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.MailDelete,
@@ -462,11 +472,12 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             var events = await Calendar.ListEventsAsync(session, from, to, top, ct).ConfigureAwait(false);
             if (events.Count == 0)
             {
-                return $"No event between {from:yyyy-MM-dd HH:mm} and {to:yyyy-MM-dd HH:mm} UTC.";
+                return $"No event between {ToolFormatting.RenderLocal(from)} and {ToolFormatting.RenderLocal(to)}.";
             }
 
             var builder = new StringBuilder();
-            builder.AppendLine($"{events.Count} event(s) in {accountSettings.Address} between {from:yyyy-MM-dd HH:mm} and {to:yyyy-MM-dd HH:mm} UTC:");
+            builder.AppendLine(
+                $"{events.Count} event(s) in {accountSettings.Address} between {ToolFormatting.RenderLocal(from)} and {ToolFormatting.RenderLocal(to)}:");
             foreach (var item in events)
             {
                 builder.AppendLine(
@@ -507,6 +518,10 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             builder.AppendLine($"Start: {ToolFormatting.DateTime(item.Start)}");
             builder.AppendLine($"End: {ToolFormatting.DateTime(item.End)}");
             builder.AppendLine($"All day: {(item.IsAllDay == true ? "yes" : "no")}");
+            builder.AppendLine(
+                item.IsReminderOn == true
+                    ? $"Reminder: {item.ReminderMinutesBeforeStart ?? 0} minute(s) before start"
+                    : "Reminder: off");
             builder.AppendLine($"Location: {item.Location?.DisplayName}");
             builder.AppendLine($"Organizer: {ToolFormatting.Party(item.Organizer)}");
 
@@ -550,17 +565,25 @@ public sealed class OutlookChatPlugin : ModChatPlugin
         [Description("Optional attendee email addresses.")] string[]? attendees = null,
         [Description("Optional plain-text description.")] string? body = null,
         [Description("When true, the event lasts the whole day.")] bool isAllDay = false,
+        [Description("Minutes before the start at which Outlook shows a reminder, for example 15. Omit to use the mailbox default. 0 turns the reminder off.")] int? reminderMinutesBeforeStart = null,
+        [Description("Time zone the start and end wall-clock times belong to, for example 'China Standard Time' or 'Asia/Shanghai'. Omit for UTC.")] string? timeZone = null,
         [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
         [FromChatServices] IChatPluginUserInterface? userInterface = null,
         CancellationToken cancellationToken = default)
     {
         return await RunAsync(async ct =>
         {
-            var startAt = ToolFormatting.ParseDateTime(start, "start");
-            var endAt = ToolFormatting.ParseDateTime(end, "end");
+            var zone = ToolFormatting.ResolveTimeZone(timeZone);
+            var startAt = ToolFormatting.ParseWallClock(start, "start");
+            var endAt = ToolFormatting.ParseWallClock(end, "end");
             if (endAt <= startAt)
             {
                 throw new OutlookToolException("end must be later than start.");
+            }
+
+            if (reminderMinutesBeforeStart is { } reminder && (reminder < 0 || reminder > 42300))
+            {
+                throw new OutlookToolException("reminderMinutesBeforeStart must be between 0 and 42300.");
             }
 
             var (accountSettings, session) = Context.Resolve(account);
@@ -568,10 +591,16 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             var @event = new GraphEvent
             {
                 Subject = subject,
-                Start = new GraphDateTimeTimeZone { DateTime = startAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = "UTC" },
-                End = new GraphDateTimeTimeZone { DateTime = endAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = "UTC" },
+                Start = new GraphDateTimeTimeZone { DateTime = startAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = zone },
+                End = new GraphDateTimeTimeZone { DateTime = endAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = zone },
                 IsAllDay = isAllDay
             };
+
+            if (reminderMinutesBeforeStart is { } minutes)
+            {
+                @event.IsReminderOn = minutes > 0;
+                @event.ReminderMinutesBeforeStart = minutes;
+            }
 
             if (!string.IsNullOrWhiteSpace(location))
             {
@@ -590,7 +619,8 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     .ToList();
             }
 
-            var summary = $"Create event \"{ToolFormatting.Clip(subject, 80)}\" on {startAt:yyyy-MM-dd HH:mm} UTC in {accountSettings.Address}" +
+            var summary = $"Create event \"{ToolFormatting.Clip(subject, 80)}\" on {startAt:yyyy-MM-dd HH:mm} {zone} in {accountSettings.Address}" +
+                          (reminderMinutesBeforeStart is { } r ? $", reminder {r} min before" : string.Empty) +
                           (attendees is { Length: > 0 } ? $" with {string.Join(", ", attendees)}" : string.Empty);
 
             var note = await Context.EnsureAllowedAsync(
@@ -615,21 +645,31 @@ public sealed class OutlookChatPlugin : ModChatPlugin
         [Description("New end as an ISO 8601 timestamp. Omit to leave it unchanged.")] string? end = null,
         [Description("New location. Omit to leave it unchanged.")] string? location = null,
         [Description("New plain-text description. Omit to leave it unchanged.")] string? body = null,
+        [Description("New reminder lead time in minutes, for example 15. Omit to leave it unchanged. 0 turns the reminder off.")] int? reminderMinutesBeforeStart = null,
+        [Description("Time zone the new start and end wall-clock times belong to, for example 'China Standard Time' or 'Asia/Shanghai'. Omit for UTC. Only needed together with start or end.")] string? timeZone = null,
         [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
         [FromChatServices] IChatPluginUserInterface? userInterface = null,
         CancellationToken cancellationToken = default)
     {
         return await RunAsync(async ct =>
         {
-            if (subject is null && start is null && end is null && location is null && body is null)
+            if (subject is null && start is null && end is null && location is null && body is null &&
+                reminderMinutesBeforeStart is null)
             {
                 throw new OutlookToolException("Provide at least one field to update.");
+            }
+
+            if (reminderMinutesBeforeStart is { } requestedReminder &&
+                (requestedReminder < 0 || requestedReminder > 42300))
+            {
+                throw new OutlookToolException("reminderMinutesBeforeStart must be between 0 and 42300.");
             }
 
             var (accountSettings, session) = Context.Resolve(account);
 
             var patch = new GraphEvent();
             var changes = new List<string>();
+            var zone = ToolFormatting.ResolveTimeZone(timeZone);
 
             if (subject is not null)
             {
@@ -639,16 +679,16 @@ public sealed class OutlookChatPlugin : ModChatPlugin
 
             if (start is not null)
             {
-                var startAt = ToolFormatting.ParseDateTime(start, "start");
-                patch.Start = new GraphDateTimeTimeZone { DateTime = startAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = "UTC" };
-                changes.Add($"start={startAt:yyyy-MM-dd HH:mm} UTC");
+                var startAt = ToolFormatting.ParseWallClock(start, "start");
+                patch.Start = new GraphDateTimeTimeZone { DateTime = startAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = zone };
+                changes.Add($"start={startAt:yyyy-MM-dd HH:mm} {zone}");
             }
 
             if (end is not null)
             {
-                var endAt = ToolFormatting.ParseDateTime(end, "end");
-                patch.End = new GraphDateTimeTimeZone { DateTime = endAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = "UTC" };
-                changes.Add($"end={endAt:yyyy-MM-dd HH:mm} UTC");
+                var endAt = ToolFormatting.ParseWallClock(end, "end");
+                patch.End = new GraphDateTimeTimeZone { DateTime = endAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = zone };
+                changes.Add($"end={endAt:yyyy-MM-dd HH:mm} {zone}");
             }
 
             if (location is not null)
@@ -663,7 +703,15 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 changes.Add("body");
             }
 
-            var summary = $"Update event {eventId} in {accountSettings.Address}: {string.Join(", ", changes)}";
+            if (reminderMinutesBeforeStart is { } minutes)
+            {
+                patch.IsReminderOn = minutes > 0;
+                patch.ReminderMinutesBeforeStart = minutes;
+                changes.Add(minutes > 0 ? $"reminder={minutes} min before" : "reminder=off");
+            }
+
+            var current = await TryReadEventSummaryAsync(session, eventId, ct).ConfigureAwait(false);
+            var summary = $"Update {DescribeEvent(current, eventId, accountSettings.Address)}: {string.Join(", ", changes)}";
             var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.CalendarWrite,
@@ -689,7 +737,8 @@ public sealed class OutlookChatPlugin : ModChatPlugin
         {
             var (accountSettings, session) = Context.Resolve(account);
 
-            var summary = $"Delete event {eventId} of {accountSettings.Address}";
+            var current = await TryReadEventSummaryAsync(session, eventId, ct).ConfigureAwait(false);
+            var summary = $"Delete {DescribeEvent(current, eventId, accountSettings.Address)}";
             var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.CalendarWrite,
@@ -707,6 +756,97 @@ public sealed class OutlookChatPlugin : ModChatPlugin
 
     private static GraphRecipient BuildRecipient(string address) =>
         new() { EmailAddress = new GraphEmailAddress { Address = address.Trim() } };
+
+    /// <summary>
+    /// Renders an event as readable text for an approval prompt: subject and time first, with the opaque
+    /// Graph id kept short at the end. The id alone is unusable for a human decision, and printing it in
+    /// full pushes the meaningful part of the change out of view.
+    /// </summary>
+    private static string DescribeEvent(GraphEvent? @event, string eventId, string address)
+    {
+        if (@event?.Subject is not { Length: > 0 } subject)
+        {
+            return $"event {Shorten(eventId)} of {address}";
+        }
+
+        var when = @event.Start is null
+            ? string.Empty
+            : $" on {ToolFormatting.DateTime(@event.Start)}";
+
+        return $"\"{ToolFormatting.Clip(subject, 80)}\"{when} in {address} (id {Shorten(eventId)})";
+    }
+
+    /// <summary>
+    /// Keeps the tail of an opaque Graph id, which is what distinguishes events that share a prefix.
+    /// </summary>
+    private static string Shorten(string id) =>
+        id.Length <= 12 ? id : "…" + id[^12..];
+
+    /// <summary>
+    /// Renders a message as readable text for an approval prompt: subject, sender and time first, with
+    /// the opaque Graph id kept short at the end.
+    /// </summary>
+    private static string DescribeMessage(GraphMessage? message, string messageId, string address)
+    {
+        if (message?.Subject is not { Length: > 0 } subject)
+        {
+            return $"message {Shorten(messageId)} of {address}";
+        }
+
+        var from = ToolFormatting.Party(message.From);
+        var when = ToolFormatting.Timestamp(message.ReceivedDateTime);
+        var details = new List<string>();
+        if (!string.IsNullOrWhiteSpace(from)) details.Add($"from {from}");
+        if (!string.IsNullOrWhiteSpace(when)) details.Add(when);
+
+        var suffix = details.Count > 0 ? $" ({string.Join(", ", details)})" : string.Empty;
+        return $"\"{ToolFormatting.Clip(subject, 80)}\"{suffix} in {address} (id {Shorten(messageId)})";
+    }
+
+    /// <summary>
+    /// Reads an event for display purposes only. A failure here must never block the operation itself,
+    /// so any error degrades to <see langword="null"/> and the caller falls back to the id.
+    /// </summary>
+    private async Task<GraphEvent?> TryReadEventSummaryAsync(
+        OutlookAccountSession session,
+        string eventId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await Calendar.GetEventSummaryAsync(session, eventId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Reads a message for display purposes only. A failure here must never block the operation itself.
+    /// </summary>
+    private async Task<GraphMessage?> TryReadMessageSummaryAsync(
+        OutlookAccountSession session,
+        string messageId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await Mail.GetMessageSummaryAsync(session, messageId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
 
     private static string BuildSendPreview(OutlookAccountSettings account, GraphMessage message)
     {
@@ -812,6 +952,10 @@ public sealed class OutlookChatPlugin : ModChatPlugin
         catch (GraphException e)
         {
             return $"Microsoft Graph error: {e.Message}";
+        }
+        catch (JsonException e)
+        {
+            return $"Microsoft Graph returned a payload this mod could not read: {e.Message}";
         }
         catch (OperationCanceledException)
         {

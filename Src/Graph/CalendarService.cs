@@ -8,7 +8,22 @@ namespace Outlook.Graph;
 public sealed class CalendarService(GraphClient client)
 {
     private const string SelectFields =
-        "id,subject,bodyPreview,start,end,location,organizer,attendees,isAllDay,isCancelled,isOnlineMeeting,onlineMeetingUrl,webLink,categories,sensitivity,showAs,recurrence,seriesMasterId,type";
+        "id,subject,bodyPreview,start,end,location,organizer,attendees,isAllDay,isCancelled,isReminderOn,reminderMinutesBeforeStart,isOnlineMeeting,onlineMeetingUrl,webLink,categories,sensitivity,showAs,recurrence,seriesMasterId,type";
+
+    private const string SummaryFields = "id,subject,start,end,isAllDay";
+
+    /// <summary>
+    /// Reads only the fields needed to describe an event to the user, for approval prompts.
+    /// </summary>
+    public Task<GraphEvent> GetEventSummaryAsync(
+        OutlookAccountSession session,
+        string eventId,
+        CancellationToken cancellationToken) =>
+        client.GetAsync(
+            session,
+            $"/me/events/{Uri.EscapeDataString(eventId)}?$select={SummaryFields}",
+            GraphJsonContext.Default.GraphEvent,
+            cancellationToken);
 
     /// <summary>
     /// Lists events in a time window.

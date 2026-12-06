@@ -47,10 +47,13 @@ public sealed class MailService(GraphClient client)
         var query = new StringBuilder();
         query.Append("?$top=").Append(Clamp(top, 1, 50));
         query.Append("&$select=").Append(SelectFields);
-        query.Append("&$orderby=receivedDateTime%20desc");
 
+        var hasSearch = !string.IsNullOrWhiteSpace(search);
+
+        // Graph rejects $search combined with either $orderby or $filter, so a search drops both.
+        // $search already returns its matches ordered by relevance.
         var filters = new List<string>();
-        if (unreadOnly)
+        if (unreadOnly && !hasSearch)
         {
             filters.Add("isRead eq false");
         }
@@ -60,9 +63,13 @@ public sealed class MailService(GraphClient client)
             query.Append("&$filter=").Append(Uri.EscapeDataString(string.Join(" and ", filters)));
         }
 
-        if (!string.IsNullOrWhiteSpace(search))
+        if (hasSearch)
         {
-            query.Append("&$search=").Append(Uri.EscapeDataString($"\"{search.Replace("\"", string.Empty)}\""));
+            query.Append("&$search=").Append(Uri.EscapeDataString($"\"{search!.Replace("\"", string.Empty)}\""));
+        }
+        else
+        {
+            query.Append("&$orderby=receivedDateTime%20desc");
         }
 
         var page = await client.GetAsync(
@@ -85,6 +92,19 @@ public sealed class MailService(GraphClient client)
         client.GetAsync(
             session,
             $"/me/messages/{Uri.EscapeDataString(messageId)}?$select={SelectFields},body",
+            GraphJsonContext.Default.GraphMessage,
+            cancellationToken);
+
+    /// <summary>
+    /// Reads only the fields needed to describe a message to the user, for approval prompts.
+    /// </summary>
+    public Task<GraphMessage> GetMessageSummaryAsync(
+        OutlookAccountSession session,
+        string messageId,
+        CancellationToken cancellationToken) =>
+        client.GetAsync(
+            session,
+            $"/me/messages/{Uri.EscapeDataString(messageId)}?$select=id,subject,from,receivedDateTime",
             GraphJsonContext.Default.GraphMessage,
             cancellationToken);
 
