@@ -6,6 +6,25 @@
   <data name="Outlook_PluginDescription" xml:space="preserve"><value>Read and manage your Outlook mail and calendar.</value></data>
   <data name="Outlook_Settings_AccountsHeader" xml:space="preserve"><value>Connected accounts</value></data>
   <data name="Outlook_Settings_AccountsDescription" xml:space="preserve"><value>Manage the Microsoft accounts connected to the Outlook mod and the permissions of each account.</value></data>
-  <data name="Outlook_Settings_AboutHeader" xml:space="preserve"><value>About</value></data>
-  <data name="Outlook_Settings_AboutDescription" xml:space="preserve"><value>Tokens are stored in the operating system credential store and are never written to the settings file.</value></data>
+  <data name="Outlook_Settings_Empty" xml:space="preserve"><value>No account connected yet. Connect one to let assistants manage your mail and calendar.</value></data>
+  <data name="Outlook_Settings_Connect" xml:space="preserve"><value>Connect a new account</value></data>
+  <data name="Outlook_Settings_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Outlook_Settings_Connecting" xml:space="preserve"><value>Waiting for sign-in in your browser…</value></data>
+  <data name="Outlook_Settings_Default" xml:space="preserve"><value>Default</value></data>
+  <data name="Outlook_Settings_SetDefault" xml:space="preserve"><value>Set as default</value></data>
+  <data name="Outlook_Settings_Disconnect" xml:space="preserve"><value>Disconnect</value></data>
+  <data name="Outlook_Settings_ExpandHint" xml:space="preserve"><value>Click to manage permissions</value></data>
+  <data name="Outlook_Settings_SecretStoreUnavailable" xml:space="preserve"><value>The host secret store is unavailable, so tokens cannot be stored. Connect accounts from the main Everywhere window.</value></data>
+  <data name="Outlook_Settings_ConnectFailed" xml:space="preserve"><value>Sign-in failed</value></data>
+  <data name="Outlook_Settings_ConnectCancelled" xml:space="preserve"><value>Sign-in was cancelled or timed out.</value></data>
+  <data name="Outlook_Settings_Connected" xml:space="preserve"><value>Connected</value></data>
+  <data name="Outlook_Permission_CalendarRead" xml:space="preserve"><value>Read calendar</value></data>
+  <data name="Outlook_Permission_CalendarWrite" xml:space="preserve"><value>Write / modify calendar</value></data>
+  <data name="Outlook_Permission_MailRead" xml:space="preserve"><value>Read mail</value></data>
+  <data name="Outlook_Permission_MailSend" xml:space="preserve"><value>Send mail</value></data>
+  <data name="Outlook_Permission_MailWrite" xml:space="preserve"><value>Write / modify mail</value></data>
+  <data name="Outlook_Permission_MailDelete" xml:space="preserve"><value>Delete mail</value></data>
+  <data name="Outlook_Level_AlwaysAllow" xml:space="preserve"><value>Always allow</value></data>
+  <data name="Outlook_Level_Ask" xml:space="preserve"><value>Ask every time</value></data>
+  <data name="Outlook_Level_AlwaysDeny" xml:space="preserve"><value>Always deny</value></data>
 </root>

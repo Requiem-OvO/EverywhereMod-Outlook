@@ -6,6 +6,25 @@
   <data name="Outlook_PluginDescription" xml:space="preserve"><value>读取与管理你的 Outlook 邮件和日历。</value></data>
   <data name="Outlook_Settings_AccountsHeader" xml:space="preserve"><value>已连接的账户</value></data>
   <data name="Outlook_Settings_AccountsDescription" xml:space="preserve"><value>管理已连接到 Outlook 模组的 Microsoft 账户，以及每个账户的权限。</value></data>
-  <data name="Outlook_Settings_AboutHeader" xml:space="preserve"><value>关于</value></data>
-  <data name="Outlook_Settings_AboutDescription" xml:space="preserve"><value>令牌保存在系统凭据存储中，不会写入设置文件。</value></data>
+  <data name="Outlook_Settings_Empty" xml:space="preserve"><value>尚未连接账户。连接一个账户后，助手即可管理你的邮件与日历。</value></data>
+  <data name="Outlook_Settings_Connect" xml:space="preserve"><value>连接新账户</value></data>
+  <data name="Outlook_Settings_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Outlook_Settings_Connecting" xml:space="preserve"><value>正在等待你在浏览器中完成登录…</value></data>
+  <data name="Outlook_Settings_Default" xml:space="preserve"><value>默认</value></data>
+  <data name="Outlook_Settings_SetDefault" xml:space="preserve"><value>设为默认</value></data>
+  <data name="Outlook_Settings_Disconnect" xml:space="preserve"><value>断开连接</value></data>
+  <data name="Outlook_Settings_ExpandHint" xml:space="preserve"><value>点击管理权限</value></data>
+  <data name="Outlook_Settings_SecretStoreUnavailable" xml:space="preserve"><value>宿主密钥存储不可用，无法保存令牌。请在 Everywhere 主窗口中连接账户。</value></data>
+  <data name="Outlook_Settings_ConnectFailed" xml:space="preserve"><value>登录失败</value></data>
+  <data name="Outlook_Settings_ConnectCancelled" xml:space="preserve"><value>登录已取消或超时。</value></data>
+  <data name="Outlook_Settings_Connected" xml:space="preserve"><value>已连接</value></data>
+  <data name="Outlook_Permission_CalendarRead" xml:space="preserve"><value>读取日历</value></data>
+  <data name="Outlook_Permission_CalendarWrite" xml:space="preserve"><value>写入/修改日历</value></data>
+  <data name="Outlook_Permission_MailRead" xml:space="preserve"><value>读取邮件</value></data>
+  <data name="Outlook_Permission_MailSend" xml:space="preserve"><value>发送邮件</value></data>
+  <data name="Outlook_Permission_MailWrite" xml:space="preserve"><value>写入/修改邮件</value></data>
+  <data name="Outlook_Permission_MailDelete" xml:space="preserve"><value>删除邮件</value></data>
+  <data name="Outlook_Level_AlwaysAllow" xml:space="preserve"><value>始终允许</value></data>
+  <data name="Outlook_Level_Ask" xml:space="preserve"><value>每次询问</value></data>
+  <data name="Outlook_Level_AlwaysDeny" xml:space="preserve"><value>始终拒绝</value></data>
 </root>

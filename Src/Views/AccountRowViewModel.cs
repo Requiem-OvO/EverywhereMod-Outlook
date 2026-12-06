@@ -1,8 +1,11 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using Avalonia.Threading;
+using Avalonia.Data.Converters;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Everywhere.I18N;
 using Outlook.Configuration;
 
 namespace Outlook.Views;
@@ -28,6 +31,7 @@ public sealed class AccountRowViewModel : ObservableObject
 
         TogglePermissionPanelCommand = new RelayCommand(() => IsPermissionPanelOpen = !IsPermissionPanelOpen);
         DisconnectCommand = new AsyncRelayCommand(DisconnectAsync);
+        SetDefaultCommand = new RelayCommand(SetDefault, () => !IsDefault);
 
         _manager.Changed += OnManagerChanged;
     }
@@ -70,6 +74,9 @@ public sealed class AccountRowViewModel : ObservableObject
     /// <summary>Removes the account and its stored tokens.</summary>
     public IAsyncRelayCommand DisconnectCommand { get; }
 
+    /// <summary>Makes this account the default one used when a tool call omits the account.</summary>
+    public IRelayCommand SetDefaultCommand { get; }
+
     /// <summary>
     /// Detaches the manager subscription. Must be called when the row is discarded.
     /// </summary>
@@ -92,6 +99,8 @@ public sealed class AccountRowViewModel : ObservableObject
         _manager.Disconnect(Account.Id);
         return Task.CompletedTask;
     }
+
+    private void SetDefault() => _manager.SetDefault(Account.Id);
 
     private void OnManagerChanged(object? sender, EventArgs e)
     {
@@ -125,6 +134,7 @@ public sealed class PermissionRowViewModel : ObservableObject
         _account = account;
         _owner = owner;
         Permission = permission;
+        PermissionKey = new DynamicLocaleKey($"Outlook_Permission_{permission}");
         _level = account.GetLevel(permission);
         _account.PropertyChanged += OnAccountPropertyChanged;
     }
@@ -135,6 +145,13 @@ public sealed class PermissionRowViewModel : ObservableObject
     /// <summary>The three available policies.</summary>
     public IReadOnlyList<PermissionLevel> Levels { get; } =
         [PermissionLevel.AlwaysAllow, PermissionLevel.Ask, PermissionLevel.AlwaysDeny];
+
+    /// <summary>The localized name of the capability.</summary>
+    public IDynamicLocaleKey PermissionKey { get; }
+
+    /// <summary>The localized label of a policy, used by the selector.</summary>
+    public static string GetLevelLabel(PermissionLevel level) =>
+        new DynamicLocaleKey($"Outlook_Level_{level}").ToString() ?? level.ToString();
 
     /// <summary>The active policy.</summary>
     public PermissionLevel Level
@@ -168,4 +185,23 @@ public sealed class PermissionRowViewModel : ObservableObject
             OnPropertyChanged(nameof(Level));
         }
     }
+}
+
+/// <summary>
+/// Renders a <see cref="PermissionLevel"/> as its localized label.
+/// </summary>
+public sealed class PermissionLevelLabelConverter : IValueConverter
+{
+    /// <summary>A shared instance for XAML.</summary>
+    public static PermissionLevelLabelConverter Instance { get; } = new();
+
+    /// <inheritdoc />
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is PermissionLevel level
+            ? new DynamicLocaleKey($"Outlook_Level_{level}").ToString() ?? level.ToString()
+            : value?.ToString();
+
+    /// <inheritdoc />
+    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
 }

@@ -43,6 +43,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
         Add(ListMessages);
         Add(ReadMessage);
         Add(SendMail);
+        Add(CreateDraft);
         Add(UpdateMessage);
         Add(DeleteMessage);
         Add(ListEvents);
@@ -277,6 +278,59 @@ public sealed class OutlookChatPlugin : ModChatPlugin
 
             await Mail.SendAsync(session, message, ct).ConfigureAwait(false);
             return $"Message sent from {accountSettings.Address} to {string.Join(", ", to)}.";
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    [ChatFunction("outlook_create_draft")]
+    [Description("Creates a draft Outlook message in the Drafts folder without sending it. Use this when the user wants to write or review a message before sending. Returns the draft message id.")]
+    private async Task<string> CreateDraft(
+        [Description("Recipient email addresses. Multiple addresses are allowed.")] string[] to,
+        [Description("Subject line.")] string subject,
+        [Description("Message body. Plain text unless bodyIsHtml is true.")] string body,
+        [Description("Optional CC email addresses.")] string[]? cc = null,
+        [Description("Optional BCC email addresses.")] string[]? bcc = null,
+        [Description("When true, body is interpreted as HTML.")] bool bodyIsHtml = false,
+        [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
+        [FromChatServices] IChatPluginUserInterface? userInterface = null,
+        CancellationToken cancellationToken = default)
+    {
+        return await RunAsync(async ct =>
+        {
+            if (to.Length == 0)
+            {
+                throw new OutlookToolException("At least one recipient is required.");
+            }
+
+            var (accountSettings, session) = Context.Resolve(account);
+
+            var message = new GraphMessage
+            {
+                Subject = subject,
+                Body = new GraphItemBody { ContentType = bodyIsHtml ? "HTML" : "Text", Content = body },
+                ToRecipients = to.Select(BuildRecipient).ToList()
+            };
+
+            if (cc is { Length: > 0 })
+            {
+                message.CcRecipients = cc.Select(BuildRecipient).ToList();
+            }
+
+            if (bcc is { Length: > 0 })
+            {
+                message.BccRecipients = bcc.Select(BuildRecipient).ToList();
+            }
+
+            var summary = $"Create a draft in {accountSettings.Address} to {string.Join(", ", to)} — \"{ToolFormatting.Clip(subject, 80)}\"";
+            await Context.EnsureAllowedAsync(
+                    accountSettings,
+                    OutlookPermission.MailWrite,
+                    summary,
+                    ct2 => AskAsync(userInterface, ct2, "Create this Outlook draft?", BuildSendPreview(accountSettings, message)),
+                    ct)
+                .ConfigureAwait(false);
+
+            var draft = await Mail.CreateDraftAsync(session, message, ct).ConfigureAwait(false);
+            return $"Draft created in {accountSettings.Address} with id {draft.Id}. It is in the Drafts folder and has not been sent.";
         }, cancellationToken).ConfigureAwait(false);
     }
 

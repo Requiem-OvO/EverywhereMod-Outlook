@@ -102,6 +102,15 @@ public sealed class MailService(GraphClient client)
             cancellationToken);
 
     /// <summary>
+    /// Creates a draft message in the Drafts folder without sending it.
+    /// </summary>
+    public Task<GraphMessage> CreateDraftAsync(
+        OutlookAccountSession session,
+        GraphMessage message,
+        CancellationToken cancellationToken) =>
+        client.PostAsync(session, "/me/messages", message, GraphJsonContext.Default.GraphMessage, cancellationToken);
+
+    /// <summary>
     /// Updates the read state, categories or importance of a message.
     /// </summary>
     public Task UpdateAsync(

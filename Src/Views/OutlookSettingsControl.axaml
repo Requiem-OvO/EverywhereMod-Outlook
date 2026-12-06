@@ -3,6 +3,8 @@
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:views="clr-namespace:Outlook.Views"
+  xmlns:tabler="clr-namespace:Tabler.Avalonia;assembly=Tabler.Avalonia"
+  xmlns:config="clr-namespace:Outlook.Configuration"
   x:DataType="views:OutlookSettingsViewModel">
   <StackPanel Spacing="12">
 
@@ -17,13 +19,22 @@
         <DataTemplate x:DataType="views:AccountRowViewModel">
           <Border
             Padding="12"
+            Background="Transparent"
             BorderBrush="{DynamicResource BorderColor}"
             BorderThickness="1"
-            CornerRadius="8">
+            CornerRadius="8"
+            Cursor="Hand">
             <StackPanel Spacing="8">
 
-              <!-- Header row: account label on the left, settings dropdown on the right -->
-              <Grid ColumnDefinitions="*,Auto">
+              <!-- Whole row is clickable and expands the permission panel -->
+              <Button
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                Background="Transparent"
+                BorderThickness="0"
+                Command="{Binding TogglePermissionPanelCommand}"
+                Cursor="Hand">
+                <Grid ColumnDefinitions="*,Auto">
                 <StackPanel
                   Grid.Column="0"
                   VerticalAlignment="Center"
@@ -49,26 +60,10 @@
                     FontSize="12"
                     Foreground="{DynamicResource MutedColor}"
                     IsVisible="{Binding IsDefault}"
-                    Text="Default" />
-
-                  <!-- Settings dropdown menu button -->
-                  <Button
-                    VerticalAlignment="Center"
-                    Content="⋯"
-                    ToolTip.Tip="Account settings">
-                    <Button.Flyout>
-                      <MenuFlyout>
-                        <MenuItem
-                          Command="{Binding TogglePermissionPanelCommand}"
-                          Header="Permission management" />
-                        <MenuItem
-                          Command="{Binding DisconnectCommand}"
-                          Header="Disconnect" />
-                      </MenuFlyout>
-                    </Button.Flyout>
-                  </Button>
+                    Text="{DynamicResource Outlook_Settings_Default}" />
                 </StackPanel>
-              </Grid>
+                </Grid>
+              </Button>
 
               <!-- Permission management panel -->
               <Border
@@ -76,29 +71,61 @@
                 Background="{DynamicResource CardBackgroundColor}"
                 CornerRadius="6"
                 IsVisible="{Binding IsPermissionPanelOpen}">
-                <ItemsControl ItemsSource="{Binding PermissionRows}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <StackPanel Spacing="6" />
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="views:PermissionRowViewModel">
-                      <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="10">
+                  <ItemsControl ItemsSource="{Binding PermissionRows}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Spacing="6" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="views:PermissionRowViewModel">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            Text="{Binding PermissionKey^}" />
+                          <ComboBox
+                            Grid.Column="1"
+                            MinWidth="180"
+                            VerticalAlignment="Center"
+                            ItemsSource="{Binding Levels}"
+                            SelectedItem="{Binding Level}">
+                            <ComboBox.ItemTemplate>
+                              <DataTemplate x:DataType="config:PermissionLevel">
+                                <TextBlock Text="{Binding Converter={x:Static views:PermissionLevelLabelConverter.Instance}}" />
+                              </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                          </ComboBox>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <!-- Actions: bottom-right of the expanded panel -->
+                  <StackPanel
+                    HorizontalAlignment="Right"
+                    Orientation="Horizontal"
+                    Spacing="8">
+                    <Button
+                      Command="{Binding SetDefaultCommand}"
+                      Content="{DynamicResource Outlook_Settings_SetDefault}"
+                      IsVisible="{Binding !IsDefault}" />
+                    <Button
+                      Command="{Binding DisconnectCommand}"
+                      ToolTip.Tip="{DynamicResource Outlook_Settings_Disconnect}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <tabler:TablerIcon
+                          VerticalAlignment="Center"
+                          Kind="Trash"
+                          Size="16" />
                         <TextBlock
-                          Grid.Column="0"
                           VerticalAlignment="Center"
-                          Text="{Binding Permission}" />
-                        <ComboBox
-                          Grid.Column="1"
-                          MinWidth="180"
-                          VerticalAlignment="Center"
-                          ItemsSource="{Binding Levels}"
-                          SelectedItem="{Binding Level}" />
-                      </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                          Text="{DynamicResource Outlook_Settings_Disconnect}" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </StackPanel>
               </Border>
 
             </StackPanel>
@@ -111,17 +138,17 @@
       FontSize="12"
       Foreground="{DynamicResource MutedColor}"
       IsVisible="{Binding !Accounts.Count}"
-      Text="No account connected yet. Connect one to let assistants manage your mail and calendar."
+      Text="{DynamicResource Outlook_Settings_Empty}"
       TextWrapping="Wrap" />
 
     <!-- Connect a new account -->
     <StackPanel Orientation="Horizontal" Spacing="8">
       <Button
         Command="{Binding ConnectCommand}"
-        Content="Connect a new account" />
+        Content="{DynamicResource Outlook_Settings_Connect}" />
       <Button
         Command="{Binding CancelConnectCommand}"
-        Content="Cancel"
+        Content="{DynamicResource Outlook_Settings_Cancel}"
         IsVisible="{Binding IsConnecting}" />
     </StackPanel>
 
@@ -129,7 +156,7 @@
       FontSize="12"
       Foreground="{DynamicResource MutedColor}"
       IsVisible="{Binding !SecretStoreAvailable}"
-      Text="The host secret store is unavailable, so tokens cannot be stored. Connect accounts from the main Everywhere window."
+      Text="{DynamicResource Outlook_Settings_SecretStoreUnavailable}"
       TextWrapping="Wrap" />
 
     <TextBlock

@@ -3,8 +3,10 @@ using System.Collections.Specialized;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Everywhere.I18N;
 using Outlook.Authentication;
 using Outlook.Configuration;
+using Outlook.I18N;
 
 namespace Outlook.Views;
 
@@ -107,18 +109,18 @@ public sealed class OutlookSettingsViewModel : ObservableObject, IDisposable
 
         IsConnecting = true;
         StatusIsError = false;
-        StatusMessage = "Waiting for sign-in in your browser…";
+        StatusMessage = new DynamicLocaleKey(LocaleKey.Outlook_Settings_Connecting).ToString();
 
         try
         {
             var account = await _manager.ConnectAsync(null, _connectCancellation.Token).ConfigureAwait(true);
             StatusIsError = false;
-            StatusMessage = $"Connected {account.Address}.";
+            StatusMessage = $"{new DynamicLocaleKey(LocaleKey.Outlook_Settings_Connected).ToString()} {account.Address}.";
         }
         catch (OperationCanceledException)
         {
             StatusIsError = true;
-            StatusMessage = "Sign-in was cancelled or timed out.";
+            StatusMessage = new DynamicLocaleKey(LocaleKey.Outlook_Settings_ConnectCancelled).ToString();
         }
         catch (OutlookAuthenticationException e)
         {
@@ -128,7 +130,7 @@ public sealed class OutlookSettingsViewModel : ObservableObject, IDisposable
         catch (Exception e)
         {
             StatusIsError = true;
-            StatusMessage = $"Sign-in failed: {e.Message}";
+            StatusMessage = $"{new DynamicLocaleKey(LocaleKey.Outlook_Settings_ConnectFailed).ToString()}: {e.Message}";
         }
         finally
         {

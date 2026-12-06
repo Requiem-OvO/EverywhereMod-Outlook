@@ -34,14 +34,7 @@ public sealed class OutlookSettingsBuilder : IDisposable
         };
         _accountsGroup.Children = [controlItem];
 
-        var infoGroup = new SettingsGroupItem
-        {
-            GroupName = "About",
-            HeaderKey = new DynamicLocaleKey(LocaleKey.Outlook_Settings_AboutHeader),
-            DescriptionKey = new DynamicLocaleKey(LocaleKey.Outlook_Settings_AboutDescription)
-        };
-
-        _items = [_accountsGroup, infoGroup];
+        _items = [_accountsGroup];
 
         _manager.Changed += OnManagerChanged;
     }
