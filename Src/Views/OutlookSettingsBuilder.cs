@@ -1,17 +1,20 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using Avalonia.Threading;
 using Everywhere.Configuration;
 using Everywhere.I18N;
+using Outlook.Configuration;
 using Outlook.I18N;
 
 namespace Outlook.Views;
 
 /// <summary>
-/// Builds the <see cref="SettingsItems"/> tree registered with the host mod settings registry and
-/// keeps it in sync with the account list.
+/// Builds the <see cref="SettingsItems"/> tree registered with the host mod settings registry.
+/// Uses SettingsControlItem with custom AccountListSettingsControl for dynamic account list.
 /// </summary>
 public sealed class OutlookSettingsBuilder : IDisposable
 {
     private readonly OutlookAccountManager _manager;
-    private readonly OutlookSettingsViewModel _viewModel;
     private readonly SettingsItems _items;
     private readonly SettingsGroupItem _accountsGroup;
     private int _isDisposed;
@@ -19,7 +22,6 @@ public sealed class OutlookSettingsBuilder : IDisposable
     public OutlookSettingsBuilder(OutlookAccountManager manager)
     {
         _manager = manager;
-        _viewModel = new OutlookSettingsViewModel(manager);
 
         _accountsGroup = new SettingsGroupItem
         {
@@ -28,12 +30,13 @@ public sealed class OutlookSettingsBuilder : IDisposable
             DescriptionKey = new DynamicLocaleKey(LocaleKey.Outlook_Settings_AccountsDescription)
         };
 
-        var controlItem = new SettingsControlItem(new OutlookSettingsControl())
+        var control = new AccountListSettingsControl(_manager);
+        var controlItem = new SettingsControlItem(control)
         {
-            ControlDataContext = _viewModel
+            ControlDataContext = _manager
         };
-        _accountsGroup.Children = [controlItem];
 
+        _accountsGroup.Children = [controlItem];
         _items = [_accountsGroup];
 
         _manager.Changed += OnManagerChanged;
@@ -53,11 +56,10 @@ public sealed class OutlookSettingsBuilder : IDisposable
         }
 
         _manager.Changed -= OnManagerChanged;
-        _viewModel.Dispose();
     }
 
     private void OnManagerChanged(object? sender, EventArgs e)
     {
-        // The observable account collection already drives the row list; nothing else to do here.
+        // AccountListSettingsControl handles its own refresh
     }
 }

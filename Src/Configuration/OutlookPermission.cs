@@ -65,13 +65,13 @@ public static class OutlookPermissionCatalog
     /// <summary>
     /// All permissions in display order.
     /// </summary>
-    public static IReadOnlyList<OutlookPermission> All { get; } =
-    [
+    public static IReadOnlyList<OutlookPermission> All { get; } = new[]
+    {
         OutlookPermission.CalendarRead,
         OutlookPermission.CalendarWrite,
         OutlookPermission.MailRead,
         OutlookPermission.MailSend,
         OutlookPermission.MailWrite,
         OutlookPermission.MailDelete
-    ];
+    };
 }
