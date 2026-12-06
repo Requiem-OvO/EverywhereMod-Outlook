@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Globalization;
 using Avalonia.Threading;
 using Avalonia.Data.Converters;
+using Tabler.Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Everywhere.I18N;
@@ -76,6 +77,12 @@ public sealed class AccountRowViewModel : ObservableObject
 
     /// <summary>Makes this account the default one used when a tool call omits the account.</summary>
     public IRelayCommand SetDefaultCommand { get; }
+
+    /// <summary>Localized label for the disconnect button.</summary>
+    public IDynamicLocaleKey DisconnectText { get; } = new DynamicLocaleKey("Outlook_Settings_Disconnect");
+
+    /// <summary>Localized label for the set default button.</summary>
+    public IDynamicLocaleKey SetDefaultText { get; } = new DynamicLocaleKey("Outlook_Settings_SetDefault");
 
     /// <summary>
     /// Detaches the manager subscription. Must be called when the row is discarded.
@@ -200,6 +207,23 @@ public sealed class PermissionLevelLabelConverter : IValueConverter
         value is PermissionLevel level
             ? new DynamicLocaleKey($"Outlook_Level_{level}").ToString() ?? level.ToString()
             : value?.ToString();
+
+    /// <inheritdoc />
+    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>
+/// Converts a boolean (expanded state) to a chevron icon kind.
+/// </summary>
+public sealed class ChevronKindConverter : IValueConverter
+{
+    /// <summary>A shared instance for XAML.</summary>
+    public static ChevronKindConverter Instance { get; } = new();
+
+    /// <inheritdoc />
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is true ? TablerIconKind.ChevronDown : TablerIconKind.ChevronRight;
 
     /// <inheritdoc />
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>

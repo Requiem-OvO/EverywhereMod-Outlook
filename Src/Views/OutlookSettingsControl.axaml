@@ -61,6 +61,11 @@
                     Foreground="{DynamicResource MutedColor}"
                     IsVisible="{Binding IsDefault}"
                     Text="{DynamicResource Outlook_Settings_Default}" />
+                  <tabler:TablerIcon
+                    VerticalAlignment="Center"
+                    Foreground="{DynamicResource MutedColor}"
+                    Kind="{Binding IsPermissionPanelOpen, Converter={x:Static views:ChevronKindConverter.Instance}}"
+                    Size="16" />
                 </StackPanel>
                 </Grid>
               </Button>
@@ -109,19 +114,21 @@
                     Spacing="8">
                     <Button
                       Command="{Binding SetDefaultCommand}"
-                      Content="{DynamicResource Outlook_Settings_SetDefault}"
+                      Content="{Binding SetDefaultText^}"
                       IsVisible="{Binding !IsDefault}" />
                     <Button
                       Command="{Binding DisconnectCommand}"
-                      ToolTip.Tip="{DynamicResource Outlook_Settings_Disconnect}">
+                      ToolTip.Tip="{Binding DisconnectText^}">
                       <StackPanel Orientation="Horizontal" Spacing="6">
                         <tabler:TablerIcon
                           VerticalAlignment="Center"
                           Kind="Trash"
-                          Size="16" />
+                          Size="16"
+                          Foreground="#D13438" />
                         <TextBlock
                           VerticalAlignment="Center"
-                          Text="{DynamicResource Outlook_Settings_Disconnect}" />
+                          Foreground="#D13438"
+                          Text="{Binding DisconnectText^}" />
                       </StackPanel>
                     </Button>
                   </StackPanel>
