@@ -55,13 +55,20 @@ public sealed class OutlookMod : IMod, IAsyncDisposable
         _accountManager = new OutlookAccountManager(settings);
         context.Register(_accountManager);
 
-        _settingsBuilder = new OutlookSettingsBuilder(_accountManager);
-        context.Register(_settingsBuilder);
-
-        if (context.Services.GetService<IModSettingsRegistry>() is { } settingsRegistry)
+        // ModActivation runs InitializeAsync on a background thread (Task.Run). The settings items are
+        // Avalonia objects and the registry materializes the settings view immediately, so both the
+        // builder and the registration must happen on the UI thread.
+        var settingsRegistry = context.Services.GetService<IModSettingsRegistry>();
+        await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            _settingsRegistration = settingsRegistry.Register(context, () => _settingsBuilder.Items);
-        }
+            _settingsBuilder = new OutlookSettingsBuilder(_accountManager);
+            if (settingsRegistry is not null)
+            {
+                _settingsRegistration = settingsRegistry.Register(context, () => _settingsBuilder.Items);
+            }
+        });
+
+        context.Register(_settingsBuilder!);
 
         _plugin = new OutlookChatPlugin(new ToolContext(_accountManager, new PermissionGate()));
         _pluginRegistration = context.Services.GetRequiredService<IChatPluginManager>().RegisterChatPlugin(_plugin);

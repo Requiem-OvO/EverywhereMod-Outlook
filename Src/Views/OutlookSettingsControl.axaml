@@ -107,6 +107,13 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
 
+    <TextBlock
+      FontSize="12"
+      Foreground="{DynamicResource MutedColor}"
+      IsVisible="{Binding !Accounts.Count}"
+      Text="No account connected yet. Connect one to let assistants manage your mail and calendar."
+      TextWrapping="Wrap" />
+
     <!-- Connect a new account -->
     <StackPanel Orientation="Horizontal" Spacing="8">
       <Button
@@ -127,12 +134,17 @@
 
     <TextBlock
       FontSize="12"
+      Foreground="#D13438"
+      IsVisible="{Binding StatusIsError}"
       Text="{Binding StatusMessage}"
-      TextWrapping="Wrap">
-      <TextBlock.Foreground>
-        <SolidColorBrush Color="#D13438" />
-      </TextBlock.Foreground>
-    </TextBlock>
+      TextWrapping="Wrap" />
+
+    <TextBlock
+      FontSize="12"
+      Foreground="{DynamicResource MutedColor}"
+      IsVisible="{Binding !StatusIsError}"
+      Text="{Binding StatusMessage}"
+      TextWrapping="Wrap" />
 
   </StackPanel>
 </UserControl>
