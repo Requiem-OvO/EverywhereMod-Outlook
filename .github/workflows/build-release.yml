@@ -19,6 +19,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -37,7 +39,11 @@ jobs:
             $release = Invoke-RestMethod `
               -Uri 'https://api.github.com/repos/Sylinko/Everywhere/releases/latest' `
               -Headers @{ 'User-Agent' = 'EverywhereMod-Outlook-CI' }
-            $tag = $release.tag_name
+            $tag = [string]$release.tag_name
+          }
+
+          if ($tag -notmatch '^[A-Za-z0-9][A-Za-z0-9._+-]*$') {
+            throw "Invalid host tag: $tag"
           }
 
           $asset = "Everywhere-Windows-x64-$tag.zip"
@@ -53,12 +59,14 @@ jobs:
       - name: Download host
         id: hostdir
         shell: pwsh
+        env:
+          HOST_URL: ${{ steps.host.outputs.url }}
         run: |
           $hostDir = Join-Path $env:RUNNER_TEMP 'everywhere-host'
           New-Item -ItemType Directory -Path $hostDir -Force | Out-Null
 
           $zip = Join-Path $env:RUNNER_TEMP 'everywhere-host.zip'
-          Invoke-WebRequest -Uri '${{ steps.host.outputs.url }}' -OutFile $zip -MaximumRedirection 10
+          Invoke-WebRequest -Uri $env:HOST_URL -OutFile $zip -MaximumRedirection 10
           Expand-Archive -Path $zip -DestinationPath $hostDir -Force
 
           $manifest = Get-ChildItem -Path $hostDir -Recurse -Filter 'mod-host.json' |
@@ -75,12 +83,20 @@ jobs:
 
       - name: Pack
         shell: pwsh
+        env:
+          EVERYWHERE_HOST_DIR: ${{ steps.hostdir.outputs.hostDir }}
         run: |
           # The SDK reads the host path from Everywhere.local.props, which is not committed.
+          $hostDir = $env:EVERYWHERE_HOST_DIR
+          if ([string]::IsNullOrWhiteSpace($hostDir)) {
+            throw 'Everywhere host directory is empty.'
+          }
+
+          $escapedHostDir = [System.Security.SecurityElement]::Escape($hostDir)
           $props = @"
           <Project>
             <PropertyGroup>
-              <EverywhereHost>${{ steps.hostdir.outputs.hostDir }}</EverywhereHost>
+              <EverywhereHost>$escapedHostDir</EverywhereHost>
             </PropertyGroup>
           </Project>
           "@
