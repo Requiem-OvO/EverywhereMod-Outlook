@@ -1,6 +1,6 @@
 # Everywhere Outlook Mod
 
-Let [Everywhere](https://github.com/Sylinko/Everywhere) manage your Outlook mail and calendar.
+Let Everywhere manage your Outlook mail and calendar.
 
 The mod connects one or more Microsoft accounts through Microsoft Graph and provides mail and calendar
 tools for Everywhere assistants.

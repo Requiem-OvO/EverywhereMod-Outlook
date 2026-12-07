@@ -1,6 +1,6 @@
 ﻿# Everywhere Outlook 模组
 
-让 [Everywhere](https://github.com/Sylinko/Everywhere) 管理你的 Outlook 邮箱与日历。
+让 Everywhere 管理你的 Outlook 邮箱与日历。
 
 模组通过 Microsoft Graph 连接一个或多个 Microsoft 账户，并为 Everywhere 助手提供邮件与日历工具。
 
