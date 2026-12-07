@@ -1,3 +1,8 @@
+﻿<a id="readme-top"></a>
+
+<p align="right"><a href="README.md">English</a> &nbsp;|&nbsp; <strong>简体中文</strong> &nbsp;|&nbsp; 
+
+
 # Everywhere Outlook 模组
 
 让 [Everywhere](https://github.com/Sylinko/Everywhere) 管理你的 Outlook 邮箱与日历。
