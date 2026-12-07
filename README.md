@@ -1,3 +1,7 @@
+<a id="readme-top"></a>
+
+<p align="right"><strong>English</strong> &nbsp;|&nbsp; <a href="README.zh-hans.md">简体中文</a> &nbsp;|&nbsp;
+
 # Everywhere Outlook Mod
 
 Let [Everywhere](https://github.com/Sylinko/Everywhere) manage your Outlook mail and calendar.
