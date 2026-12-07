@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -13,6 +14,7 @@ using CommunityToolkit.Mvvm.Input;
 using Everywhere.Configuration;
 using Everywhere.I18N;
 using Outlook.Configuration;
+using Outlook.I18N;
 using Tabler.Avalonia;
 
 namespace Outlook.Views;
@@ -264,18 +266,15 @@ public sealed class AccountListSettingsControl : UserControl, ISettingsControl
         {
             MinWidth = 180,
             VerticalAlignment = VerticalAlignment.Center,
-            ItemsSource = new[]
-            {
-                PermissionLevel.AlwaysAllow,
-                PermissionLevel.Ask,
-                PermissionLevel.AlwaysDeny
-            },
-            SelectedItem = account.GetLevel(permission)
+            // Items carry a localized caption so the list never shows the raw enum names.
+            ItemsSource = LevelOptions,
+            ItemTemplate = new FuncDataTemplate<LevelOption>((option, _) => new TextBlock { Text = option?.Caption }),
+            SelectedItem = LevelOptions.FirstOrDefault(o => o.Level == account.GetLevel(permission))
         };
 
         comboBox.SelectionChanged += (_, e) =>
         {
-            if (e.AddedItems.Count > 0 && e.AddedItems[0] is PermissionLevel newLevel)
+            if (e.AddedItems.Count > 0 && e.AddedItems[0] is LevelOption { Level: var newLevel })
             {
                 account.SetLevel(permission, newLevel);
             }
@@ -286,6 +285,22 @@ public sealed class AccountListSettingsControl : UserControl, ISettingsControl
 
         return grid;
     }
+
+    /// <summary>
+    /// One entry of a permission ComboBox: the policy plus its localized caption.
+    /// </summary>
+    private sealed record LevelOption(PermissionLevel Level, string Caption);
+
+    /// <summary>
+    /// The selectable policies with their captions resolved for the current language.
+    /// Resolved on every access so a language change is picked up the next time the list is built.
+    /// </summary>
+    private static IReadOnlyList<LevelOption> LevelOptions =>
+    [
+        new LevelOption(PermissionLevel.AlwaysAllow, LocaleKey.Outlook_Level_AlwaysAllow.I18N()),
+        new LevelOption(PermissionLevel.Ask, LocaleKey.Outlook_Level_Ask.I18N()),
+        new LevelOption(PermissionLevel.AlwaysDeny, LocaleKey.Outlook_Level_AlwaysDeny.I18N())
+    ];
 
     private void OnManagerChanged(object? sender, EventArgs e)
     {

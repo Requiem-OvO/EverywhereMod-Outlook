@@ -27,4 +27,59 @@
   <data name="Outlook_Level_AlwaysAllow" xml:space="preserve"><value>始终允许</value></data>
   <data name="Outlook_Level_Ask" xml:space="preserve"><value>每次询问</value></data>
   <data name="Outlook_Level_AlwaysDeny" xml:space="preserve"><value>始终拒绝</value></data>
+  <!-- 聊天窗口中显示的权限确认卡片。 -->
+  <data name="Outlook_Ask_Allow" xml:space="preserve"><value>允许</value></data>
+  <data name="Outlook_Ask_Deny" xml:space="preserve"><value>拒绝</value></data>
+  <data name="Outlook_Ask_AllowDescription" xml:space="preserve"><value>仅执行这一次操作。</value></data>
+  <data name="Outlook_Ask_DenyDescription" xml:space="preserve"><value>不执行该操作。</value></data>
+  <data name="Outlook_Ask_SendMail" xml:space="preserve"><value>发送这封 Outlook 邮件？</value></data>
+  <data name="Outlook_Ask_CreateDraft" xml:space="preserve"><value>创建这封 Outlook 草稿？</value></data>
+  <data name="Outlook_Ask_UpdateMessage" xml:space="preserve"><value>应用这项 Outlook 邮件修改？</value></data>
+  <data name="Outlook_Ask_DeleteMessage" xml:space="preserve"><value>删除这封 Outlook 邮件？</value></data>
+  <data name="Outlook_Ask_CreateEvent" xml:space="preserve"><value>创建这个 Outlook 日程？</value></data>
+  <data name="Outlook_Ask_UpdateEvent" xml:space="preserve"><value>应用这项 Outlook 日程修改？</value></data>
+  <data name="Outlook_Ask_DeleteEvent" xml:space="preserve"><value>删除这个 Outlook 日程？</value></data>
+  <!-- 权限确认卡片中显示的可读摘要。 -->
+  <data name="Outlook_Summary_SendMail" xml:space="preserve"><value>从 {0} 发送邮件至 {1} —「{2}」</value></data>
+  <data name="Outlook_Summary_CreateDraft" xml:space="preserve"><value>在 {0} 中创建草稿，收件人 {1} —「{2}」</value></data>
+  <data name="Outlook_Summary_UpdateMessage" xml:space="preserve"><value>修改 {0}：{1}</value></data>
+  <data name="Outlook_Summary_DeleteMessage" xml:space="preserve"><value>将 {0} 移至“已删除邮件”</value></data>
+  <data name="Outlook_Summary_CreateEvent" xml:space="preserve"><value>在 {3} 中创建日程「{0}」，时间 {1} {2}</value></data>
+  <data name="Outlook_Summary_CreateEventReminder" xml:space="preserve"><value>提前 {0} 分钟提醒</value></data>
+  <data name="Outlook_Summary_CreateEventAttendees" xml:space="preserve"><value>参会者 {0}</value></data>
+  <data name="Outlook_Summary_UpdateEvent" xml:space="preserve"><value>修改 {0}：{1}</value></data>
+  <data name="Outlook_Summary_DeleteEvent" xml:space="preserve"><value>删除 {0}</value></data>
+  <data name="Outlook_Summary_Separator" xml:space="preserve"><value>、</value></data>
+  <!-- 可读描述辅助文本。 -->
+  <data name="Outlook_Describe_Event_Fallback" xml:space="preserve"><value>{1} 的日程 {0}</value></data>
+  <data name="Outlook_Describe_Event" xml:space="preserve"><value>「{0}」{1}（{2}，id {3}）</value></data>
+  <data name="Outlook_Describe_EventWhen" xml:space="preserve"><value>，时间 {0}</value></data>
+  <data name="Outlook_Describe_Message_Fallback" xml:space="preserve"><value>{1} 的邮件 {0}</value></data>
+  <data name="Outlook_Describe_Message" xml:space="preserve"><value>「{0}」{1}（{2}，id {3}）</value></data>
+  <data name="Outlook_Describe_MessageFrom" xml:space="preserve"><value>发件人 {0}</value></data>
+  <data name="Outlook_Describe_MessageDetails" xml:space="preserve"><value>（{0}）</value></data>
+  <!-- 权限确认卡片中的邮件预览。 -->
+  <data name="Outlook_Preview_From" xml:space="preserve"><value>发件人：</value></data>
+  <data name="Outlook_Preview_To" xml:space="preserve"><value>收件人：</value></data>
+  <data name="Outlook_Preview_Cc" xml:space="preserve"><value>抄送：</value></data>
+  <data name="Outlook_Preview_Bcc" xml:space="preserve"><value>密送：</value></data>
+  <data name="Outlook_Preview_Subject" xml:space="preserve"><value>主题：</value></data>
+  <data name="Outlook_Preview_Body" xml:space="preserve"><value>--- 正文 ---</value></data>
+  <!-- 权限确认卡片中列出的字段变更。 -->
+  <data name="Outlook_Change_MarkRead" xml:space="preserve"><value>标记为已读</value></data>
+  <data name="Outlook_Change_MarkUnread" xml:space="preserve"><value>标记为未读</value></data>
+  <data name="Outlook_Change_Categories" xml:space="preserve"><value>分类=[{0}]</value></data>
+  <data name="Outlook_Change_Importance" xml:space="preserve"><value>重要性={0}</value></data>
+  <data name="Outlook_Change_Subject" xml:space="preserve"><value>主题=「{0}」</value></data>
+  <data name="Outlook_Change_Start" xml:space="preserve"><value>开始={0} {1}</value></data>
+  <data name="Outlook_Change_End" xml:space="preserve"><value>结束={0} {1}</value></data>
+  <data name="Outlook_Change_Location" xml:space="preserve"><value>地点=「{0}」</value></data>
+  <data name="Outlook_Change_Body" xml:space="preserve"><value>正文</value></data>
+  <data name="Outlook_Change_Reminder" xml:space="preserve"><value>提醒=提前 {0} 分钟</value></data>
+  <data name="Outlook_Change_ReminderOff" xml:space="preserve"><value>提醒=关闭</value></data>
+  <!-- OAuth 重定向后返回给浏览器的页面。 -->
+  <data name="Outlook_Browser_SignInComplete" xml:space="preserve"><value>登录完成，可以关闭此标签页。</value></data>
+  <data name="Outlook_Browser_SignInFailed" xml:space="preserve"><value>登录失败，可以关闭此标签页。</value></data>
+  <data name="Outlook_Browser_InvalidRequest" xml:space="preserve"><value>无效请求。</value></data>
+  <data name="Outlook_Browser_MissingCode" xml:space="preserve"><value>缺少授权码。</value></data>
 </root>

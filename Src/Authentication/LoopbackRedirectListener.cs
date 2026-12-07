@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using Everywhere.I18N;
+using Outlook.I18N;
 
 namespace Outlook.Authentication;
 
@@ -86,7 +88,7 @@ public sealed class LoopbackRedirectListener : IDisposable
             var parts = requestLine.Split(' ');
             if (parts.Length < 2 || !parts[0].Equals("GET", StringComparison.OrdinalIgnoreCase))
             {
-                await WriteResponseAsync(stream, "400 Bad Request", "Invalid request.", cancellationToken).ConfigureAwait(false);
+                await WriteResponseAsync(stream, "400 Bad Request", LocaleKey.Outlook_Browser_InvalidRequest.I18N(), cancellationToken).ConfigureAwait(false);
                 continue;
             }
 
@@ -101,18 +103,18 @@ public sealed class LoopbackRedirectListener : IDisposable
             if (parameters.TryGetValue("error", out var error))
             {
                 var description = parameters.TryGetValue("error_description", out var d) ? d : error;
-                await WriteResponseAsync(stream, "200 OK", "Sign-in failed. You can close this tab.", cancellationToken).ConfigureAwait(false);
+                await WriteResponseAsync(stream, "200 OK", LocaleKey.Outlook_Browser_SignInFailed.I18N(), cancellationToken).ConfigureAwait(false);
                 throw new OutlookAuthenticationException($"Authorization failed: {error}", description);
             }
 
             if (!parameters.TryGetValue("code", out var code) || string.IsNullOrEmpty(code))
             {
-                await WriteResponseAsync(stream, "400 Bad Request", "Missing authorization code.", cancellationToken).ConfigureAwait(false);
+                await WriteResponseAsync(stream, "400 Bad Request", LocaleKey.Outlook_Browser_MissingCode.I18N(), cancellationToken).ConfigureAwait(false);
                 continue;
             }
 
             parameters.TryGetValue("state", out var state);
-            await WriteResponseAsync(stream, "200 OK", "Sign-in complete. You can close this tab.", cancellationToken).ConfigureAwait(false);
+            await WriteResponseAsync(stream, "200 OK", LocaleKey.Outlook_Browser_SignInComplete.I18N(), cancellationToken).ConfigureAwait(false);
             return new LoopbackAuthorizationResult(code, state ?? string.Empty);
         }
     }

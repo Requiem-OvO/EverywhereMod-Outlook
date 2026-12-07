@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using DynamicData;
@@ -181,7 +182,9 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     $"- id={message.Id} | {ToolFormatting.Timestamp(message.ReceivedDateTime)} | " +
                     $"from={ToolFormatting.Party(message.From)} | " +
                     $"{(message.IsRead == true ? "read" : "UNREAD")} | " +
-                    $"subject={ToolFormatting.Clip(message.Subject, 120)}");
+                    $"subject={ToolFormatting.Clip(message.Subject, 120)}" +
+                    (message.Importance is "high" or "low" ? $" | importance={message.Importance}" : string.Empty) +
+                    (message.Categories is { Count: > 0 } ? $" | categories={string.Join(", ", message.Categories)}" : string.Empty));
             }
 
             return builder.ToString().TrimEnd();
@@ -222,6 +225,16 @@ public sealed class OutlookChatPlugin : ModChatPlugin
 
             builder.AppendLine($"Received: {ToolFormatting.Timestamp(message.ReceivedDateTime)}");
             builder.AppendLine($"Read: {(message.IsRead == true ? "yes" : "no")}");
+            if (!string.IsNullOrWhiteSpace(message.Importance))
+            {
+                builder.AppendLine($"Importance: {message.Importance}");
+            }
+
+            if (message.Categories is { Count: > 0 })
+            {
+                builder.AppendLine($"Categories: {string.Join(", ", message.Categories)}");
+            }
+
             builder.AppendLine($"Attachments: {(message.HasAttachments == true ? "yes" : "no")}");
             if (!string.IsNullOrWhiteSpace(message.WebLink))
             {
@@ -275,12 +288,16 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 message.BccRecipients = bcc.Select(BuildRecipient).ToList();
             }
 
-            var summary = $"Send mail from {accountSettings.Address} to {string.Join(", ", to)} — \"{ToolFormatting.Clip(subject, 80)}\"";
+            var summary = string.Format(
+                LocaleKey.Outlook_Summary_SendMail.I18N(),
+                accountSettings.Address,
+                string.Join(Separator, to),
+                ToolFormatting.Clip(subject, 80));
             var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.MailSend,
                     summary,
-                    ct2 => AskAsync(userInterface, ct2, "Send this Outlook message?", BuildSendPreview(accountSettings, message)),
+                    ct2 => AskAsync(userInterface, ct2, LocaleKey.Outlook_Ask_SendMail.I18N(), BuildSendPreview(accountSettings, message)),
                     ct)
                 .ConfigureAwait(false);
 
@@ -328,12 +345,16 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 message.BccRecipients = bcc.Select(BuildRecipient).ToList();
             }
 
-            var summary = $"Create a draft in {accountSettings.Address} to {string.Join(", ", to)} — \"{ToolFormatting.Clip(subject, 80)}\"";
+            var summary = string.Format(
+                LocaleKey.Outlook_Summary_CreateDraft.I18N(),
+                accountSettings.Address,
+                string.Join(Separator, to),
+                ToolFormatting.Clip(subject, 80));
             var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.MailWrite,
                     summary,
-                    ct2 => AskAsync(userInterface, ct2, "Create this Outlook draft?", BuildSendPreview(accountSettings, message)),
+                    ct2 => AskAsync(userInterface, ct2, LocaleKey.Outlook_Ask_CreateDraft.I18N(), BuildSendPreview(accountSettings, message)),
                     ct)
                 .ConfigureAwait(false);
 
@@ -370,13 +391,17 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             if (isRead is { } read)
             {
                 patch.IsRead = read;
-                changes.Add(read ? "mark as read" : "mark as unread");
+                changes.Add(read
+                    ? LocaleKey.Outlook_Change_MarkRead.I18N()
+                    : LocaleKey.Outlook_Change_MarkUnread.I18N());
             }
 
             if (categories is not null)
             {
                 patch.Categories = categories.ToList();
-                changes.Add($"categories=[{string.Join(", ", categories)}]");
+                changes.Add(string.Format(
+                    LocaleKey.Outlook_Change_Categories.I18N(),
+                    string.Join(Separator, categories)));
             }
 
             if (importance is not null)
@@ -388,16 +413,19 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 }
 
                 patch.Importance = normalized;
-                changes.Add($"importance={normalized}");
+                changes.Add(string.Format(LocaleKey.Outlook_Change_Importance.I18N(), normalized));
             }
 
             var current = await TryReadMessageSummaryAsync(session, messageId, ct).ConfigureAwait(false);
-            var summary = $"Update {DescribeMessage(current, messageId, accountSettings.Address)}: {string.Join(", ", changes)}";
+            var summary = string.Format(
+                LocaleKey.Outlook_Summary_UpdateMessage.I18N(),
+                DescribeMessage(current, messageId, accountSettings.Address),
+                string.Join(Separator, changes));
             var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.MailWrite,
                     summary,
-                    ct2 => AskAsync(userInterface, ct2, "Apply this Outlook change?", summary),
+                    ct2 => AskAsync(userInterface, ct2, LocaleKey.Outlook_Ask_UpdateMessage.I18N(), summary),
                     ct)
                 .ConfigureAwait(false);
 
@@ -419,12 +447,14 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             var (accountSettings, session) = Context.Resolve(account);
 
             var current = await TryReadMessageSummaryAsync(session, messageId, ct).ConfigureAwait(false);
-            var summary = $"Move {DescribeMessage(current, messageId, accountSettings.Address)} to Deleted Items";
+            var summary = string.Format(
+                LocaleKey.Outlook_Summary_DeleteMessage.I18N(),
+                DescribeMessage(current, messageId, accountSettings.Address));
             var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.MailDelete,
                     summary,
-                    ct2 => AskAsync(userInterface, ct2, "Delete this Outlook message?", summary),
+                    ct2 => AskAsync(userInterface, ct2, LocaleKey.Outlook_Ask_DeleteMessage.I18N(), summary),
                     ct)
                 .ConfigureAwait(false);
 
@@ -619,15 +649,29 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     .ToList();
             }
 
-            var summary = $"Create event \"{ToolFormatting.Clip(subject, 80)}\" on {startAt:yyyy-MM-dd HH:mm} {zone} in {accountSettings.Address}" +
-                          (reminderMinutesBeforeStart is { } r ? $", reminder {r} min before" : string.Empty) +
-                          (attendees is { Length: > 0 } ? $" with {string.Join(", ", attendees)}" : string.Empty);
+            var summary = string.Format(
+                LocaleKey.Outlook_Summary_CreateEvent.I18N(),
+                ToolFormatting.Clip(subject, 80),
+                startAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                zone,
+                accountSettings.Address);
+            if (reminderMinutesBeforeStart is { } r)
+            {
+                summary += Separator + string.Format(LocaleKey.Outlook_Summary_CreateEventReminder.I18N(), r);
+            }
+
+            if (attendees is { Length: > 0 })
+            {
+                summary += Separator + string.Format(
+                    LocaleKey.Outlook_Summary_CreateEventAttendees.I18N(),
+                    string.Join(Separator, attendees));
+            }
 
             var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.CalendarWrite,
                     summary,
-                    ct2 => AskAsync(userInterface, ct2, "Create this Outlook event?", summary),
+                    ct2 => AskAsync(userInterface, ct2, LocaleKey.Outlook_Ask_CreateEvent.I18N(), summary),
                     ct)
                 .ConfigureAwait(false);
 
@@ -674,49 +718,60 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             if (subject is not null)
             {
                 patch.Subject = subject;
-                changes.Add($"subject=\"{ToolFormatting.Clip(subject, 60)}\"");
+                changes.Add(string.Format(LocaleKey.Outlook_Change_Subject.I18N(), ToolFormatting.Clip(subject, 60)));
             }
 
             if (start is not null)
             {
                 var startAt = ToolFormatting.ParseWallClock(start, "start");
                 patch.Start = new GraphDateTimeTimeZone { DateTime = startAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = zone };
-                changes.Add($"start={startAt:yyyy-MM-dd HH:mm} {zone}");
+                changes.Add(string.Format(
+                    LocaleKey.Outlook_Change_Start.I18N(),
+                    startAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                    zone));
             }
 
             if (end is not null)
             {
                 var endAt = ToolFormatting.ParseWallClock(end, "end");
                 patch.End = new GraphDateTimeTimeZone { DateTime = endAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = zone };
-                changes.Add($"end={endAt:yyyy-MM-dd HH:mm} {zone}");
+                changes.Add(string.Format(
+                    LocaleKey.Outlook_Change_End.I18N(),
+                    endAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                    zone));
             }
 
             if (location is not null)
             {
                 patch.Location = new GraphLocation { DisplayName = location };
-                changes.Add($"location=\"{ToolFormatting.Clip(location, 60)}\"");
+                changes.Add(string.Format(LocaleKey.Outlook_Change_Location.I18N(), ToolFormatting.Clip(location, 60)));
             }
 
             if (body is not null)
             {
                 patch.Body = new GraphItemBody { ContentType = "Text", Content = body };
-                changes.Add("body");
+                changes.Add(LocaleKey.Outlook_Change_Body.I18N());
             }
 
             if (reminderMinutesBeforeStart is { } minutes)
             {
                 patch.IsReminderOn = minutes > 0;
                 patch.ReminderMinutesBeforeStart = minutes;
-                changes.Add(minutes > 0 ? $"reminder={minutes} min before" : "reminder=off");
+                changes.Add(minutes > 0
+                    ? string.Format(LocaleKey.Outlook_Change_Reminder.I18N(), minutes)
+                    : LocaleKey.Outlook_Change_ReminderOff.I18N());
             }
 
             var current = await TryReadEventSummaryAsync(session, eventId, ct).ConfigureAwait(false);
-            var summary = $"Update {DescribeEvent(current, eventId, accountSettings.Address)}: {string.Join(", ", changes)}";
+            var summary = string.Format(
+                LocaleKey.Outlook_Summary_UpdateEvent.I18N(),
+                DescribeEvent(current, eventId, accountSettings.Address),
+                string.Join(Separator, changes));
             var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.CalendarWrite,
                     summary,
-                    ct2 => AskAsync(userInterface, ct2, "Apply this Outlook event change?", summary),
+                    ct2 => AskAsync(userInterface, ct2, LocaleKey.Outlook_Ask_UpdateEvent.I18N(), summary),
                     ct)
                 .ConfigureAwait(false);
 
@@ -738,12 +793,14 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             var (accountSettings, session) = Context.Resolve(account);
 
             var current = await TryReadEventSummaryAsync(session, eventId, ct).ConfigureAwait(false);
-            var summary = $"Delete {DescribeEvent(current, eventId, accountSettings.Address)}";
+            var summary = string.Format(
+                LocaleKey.Outlook_Summary_DeleteEvent.I18N(),
+                DescribeEvent(current, eventId, accountSettings.Address));
             var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.CalendarWrite,
                     summary,
-                    ct2 => AskAsync(userInterface, ct2, "Delete this Outlook event?", summary),
+                    ct2 => AskAsync(userInterface, ct2, LocaleKey.Outlook_Ask_DeleteEvent.I18N(), summary),
                     ct)
                 .ConfigureAwait(false);
 
@@ -753,6 +810,12 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /// <summary>
+    /// Separator between list items inside user facing summaries. Localized because Chinese enumerates
+    /// with a different mark than English.
+    /// </summary>
+    private static string Separator => LocaleKey.Outlook_Summary_Separator.I18N();
 
     private static GraphRecipient BuildRecipient(string address) =>
         new() { EmailAddress = new GraphEmailAddress { Address = address.Trim() } };
@@ -766,14 +829,19 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     {
         if (@event?.Subject is not { Length: > 0 } subject)
         {
-            return $"event {Shorten(eventId)} of {address}";
+            return string.Format(LocaleKey.Outlook_Describe_Event_Fallback.I18N(), Shorten(eventId), address);
         }
 
         var when = @event.Start is null
             ? string.Empty
-            : $" on {ToolFormatting.DateTime(@event.Start)}";
+            : string.Format(LocaleKey.Outlook_Describe_EventWhen.I18N(), ToolFormatting.DateTime(@event.Start));
 
-        return $"\"{ToolFormatting.Clip(subject, 80)}\"{when} in {address} (id {Shorten(eventId)})";
+        return string.Format(
+            LocaleKey.Outlook_Describe_Event.I18N(),
+            ToolFormatting.Clip(subject, 80),
+            when,
+            address,
+            Shorten(eventId));
     }
 
     /// <summary>
@@ -790,17 +858,24 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     {
         if (message?.Subject is not { Length: > 0 } subject)
         {
-            return $"message {Shorten(messageId)} of {address}";
+            return string.Format(LocaleKey.Outlook_Describe_Message_Fallback.I18N(), Shorten(messageId), address);
         }
 
         var from = ToolFormatting.Party(message.From);
         var when = ToolFormatting.Timestamp(message.ReceivedDateTime);
         var details = new List<string>();
-        if (!string.IsNullOrWhiteSpace(from)) details.Add($"from {from}");
+        if (!string.IsNullOrWhiteSpace(from)) details.Add(string.Format(LocaleKey.Outlook_Describe_MessageFrom.I18N(), from));
         if (!string.IsNullOrWhiteSpace(when)) details.Add(when);
 
-        var suffix = details.Count > 0 ? $" ({string.Join(", ", details)})" : string.Empty;
-        return $"\"{ToolFormatting.Clip(subject, 80)}\"{suffix} in {address} (id {Shorten(messageId)})";
+        var suffix = details.Count > 0
+            ? string.Format(LocaleKey.Outlook_Describe_MessageDetails.I18N(), string.Join(Separator, details))
+            : string.Empty;
+        return string.Format(
+            LocaleKey.Outlook_Describe_Message.I18N(),
+            ToolFormatting.Clip(subject, 80),
+            suffix,
+            address,
+            Shorten(messageId));
     }
 
     /// <summary>
@@ -851,20 +926,20 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     private static string BuildSendPreview(OutlookAccountSettings account, GraphMessage message)
     {
         var builder = new StringBuilder();
-        builder.AppendLine($"From: {account.Address}");
-        builder.AppendLine($"To: {ToolFormatting.Recipients(message.ToRecipients)}");
+        builder.AppendLine($"{LocaleKey.Outlook_Preview_From.I18N()} {account.Address}");
+        builder.AppendLine($"{LocaleKey.Outlook_Preview_To.I18N()} {ToolFormatting.Recipients(message.ToRecipients)}");
         if (message.CcRecipients is { Count: > 0 })
         {
-            builder.AppendLine($"Cc: {ToolFormatting.Recipients(message.CcRecipients)}");
+            builder.AppendLine($"{LocaleKey.Outlook_Preview_Cc.I18N()} {ToolFormatting.Recipients(message.CcRecipients)}");
         }
 
         if (message.BccRecipients is { Count: > 0 })
         {
-            builder.AppendLine($"Bcc: {ToolFormatting.Recipients(message.BccRecipients)}");
+            builder.AppendLine($"{LocaleKey.Outlook_Preview_Bcc.I18N()} {ToolFormatting.Recipients(message.BccRecipients)}");
         }
 
-        builder.AppendLine($"Subject: {message.Subject}");
-        builder.AppendLine("--- Body ---");
+        builder.AppendLine($"{LocaleKey.Outlook_Preview_Subject.I18N()} {message.Subject}");
+        builder.AppendLine(LocaleKey.Outlook_Preview_Body.I18N());
         builder.Append(ToolFormatting.Clip(message.Body?.Content, 1500));
         return builder.ToString();
     }
@@ -879,6 +954,11 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     /// returned as <see cref="PermissionAnswer.Note"/> so the tool result can carry it back to the model.
     /// The decision itself is read from the selected option only, so typing a note can never turn a
     /// refusal into an approval.
+    /// <para>
+    /// The host answers with the selected option's <c>Content</c> string, not with an option id. The
+    /// comparison therefore uses the exact caption that was sent, resolved in the current language, so
+    /// localizing the card cannot silently turn every approval into a refusal.
+    /// </para>
     /// </remarks>
     private static async Task<PermissionAnswer> AskAsync(
         IChatPluginUserInterface? userInterface,
@@ -892,6 +972,9 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 "This operation requires the user's confirmation, but no chat interface is available (the tool may be running in the background). Ask the user to run it in the foreground.");
         }
 
+        var allow = LocaleKey.Outlook_Ask_Allow.I18N();
+        var deny = LocaleKey.Outlook_Ask_Deny.I18N();
+
         var answers = await userInterface.AskQuestionAsync(
                 [
                     new ChatPluginQuestion
@@ -901,8 +984,16 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                         MultiSelect = false,
                         Options =
                         [
-                            new ChatPluginQuestionOption { Content = "Allow", Description = "Perform the operation once." },
-                            new ChatPluginQuestionOption { Content = "Deny", Description = "Do not perform the operation." }
+                            new ChatPluginQuestionOption
+                            {
+                                Content = allow,
+                                Description = LocaleKey.Outlook_Ask_AllowDescription.I18N()
+                            },
+                            new ChatPluginQuestionOption
+                            {
+                                Content = deny,
+                                Description = LocaleKey.Outlook_Ask_DenyDescription.I18N()
+                            }
                         ]
                     }
                 ],
@@ -911,7 +1002,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
 
         var answer = answers.FirstOrDefault();
         return new PermissionAnswer(
-            answer?.Selected.Contains("Allow", StringComparer.OrdinalIgnoreCase) == true,
+            answer?.Selected.Contains(allow, StringComparer.Ordinal) == true,
             answer?.FreeText);
     }
 

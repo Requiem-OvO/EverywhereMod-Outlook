@@ -25,7 +25,9 @@ public sealed class OutlookSettingsBuilder : IDisposable
 
         _accountsGroup = new SettingsGroupItem
         {
-            GroupName = "Connected accounts",
+            // GroupName doubles as the resource key resolved by SettingsGroupItem.GroupKey, so it must
+            // name a key present in Strings.resx rather than a literal caption.
+            GroupName = LocaleKey.Outlook_Settings_AccountsHeader,
             HeaderKey = new DynamicLocaleKey(LocaleKey.Outlook_Settings_AccountsHeader),
             DescriptionKey = new DynamicLocaleKey(LocaleKey.Outlook_Settings_AccountsDescription)
         };
