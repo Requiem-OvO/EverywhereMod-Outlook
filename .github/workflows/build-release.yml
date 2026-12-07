@@ -32,14 +32,26 @@ jobs:
         shell: pwsh
         run: |
           # Packaging needs the Everywhere host binaries. Everywhere.local.props is git-ignored,
-          # so the host is fetched from its own releases. EVERYWHERE_HOST_TAG pins an exact build;
-          # otherwise the latest release is used.
+          # so the host is fetched from its own releases. The mod requires a 1.0.0-canary host,
+          # and GitHub's releases/latest excludes prereleases, so it would return the old stable
+          # v0.9.0, which has no mod-host.json. List releases and take the newest canary instead.
+          # EVERYWHERE_HOST_TAG pins an exact build when reproducibility matters.
           $tag = $env:EVERYWHERE_HOST_TAG
           if ([string]::IsNullOrWhiteSpace($tag)) {
-            $release = Invoke-RestMethod `
-              -Uri 'https://api.github.com/repos/Sylinko/Everywhere/releases/latest' `
+            $releases = Invoke-RestMethod `
+              -Uri 'https://api.github.com/repos/Sylinko/Everywhere/releases?per_page=100' `
               -Headers @{ 'User-Agent' = 'EverywhereMod-Outlook-CI' }
-            $tag = [string]$release.tag_name
+
+            $canary = @($releases) |
+              Where-Object { $_.prerelease -and $_.tag_name -match 'canary' } |
+              Sort-Object -Property published_at -Descending
+
+            if ($canary.Count -eq 0) {
+              throw 'No canary prerelease found in Sylinko/Everywhere releases.'
+            }
+
+            $tag = [string]$canary[0].tag_name
+            Write-Host "Found $($canary.Count) canary prerelease(s); newest is $tag"
           }
 
           if ($tag -notmatch '^[A-Za-z0-9][A-Za-z0-9._+-]*$') {
@@ -81,10 +93,22 @@ jobs:
           Get-Content $manifest.FullName
           "hostDir=$root" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
+          # Packaging fails with MissingHostRange when EverywhereHostVersion is absent, and with
+          # BuildHostOutsideRange when the declared range excludes the imported host. Declaring the
+          # version the downloaded host reports keeps both checks satisfied for every canary build.
+          $hostVersion = [string]((Get-Content $manifest.FullName -Raw | ConvertFrom-Json).hostVersion)
+          if ([string]::IsNullOrWhiteSpace($hostVersion)) {
+            throw "hostVersion is missing in $($manifest.FullName)."
+          }
+
+          Write-Host "Host version: $hostVersion"
+          "hostVersion=$hostVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - name: Pack
         shell: pwsh
         env:
           EVERYWHERE_HOST_DIR: ${{ steps.hostdir.outputs.hostDir }}
+          EVERYWHERE_HOST_VERSION: ${{ steps.hostdir.outputs.hostVersion }}
         run: |
           # The SDK reads the host path from Everywhere.local.props, which is not committed.
           $hostDir = $env:EVERYWHERE_HOST_DIR
@@ -92,11 +116,18 @@ jobs:
             throw 'Everywhere host directory is empty.'
           }
 
+          $hostVersion = $env:EVERYWHERE_HOST_VERSION
+          if ([string]::IsNullOrWhiteSpace($hostVersion)) {
+            throw 'Everywhere host version is empty.'
+          }
+
           $escapedHostDir = [System.Security.SecurityElement]::Escape($hostDir)
+          $escapedHostVersion = [System.Security.SecurityElement]::Escape($hostVersion)
           $props = @"
           <Project>
             <PropertyGroup>
               <EverywhereHost>$escapedHostDir</EverywhereHost>
+              <EverywhereHostVersion>[$escapedHostVersion]</EverywhereHostVersion>
             </PropertyGroup>
           </Project>
           "@
