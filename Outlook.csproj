@@ -23,12 +23,12 @@
     <EverywhereModLocalization Include="en">
       <Name>Outlook Connector</Name>
       <Description>Let Everywhere manage your Outlook mail and calendar.</Description>
-      <Readme>README.md</Readme>
+      <Readme>README.mod.md</Readme>
     </EverywhereModLocalization>
     <EverywhereModLocalization Include="zh-hans">
       <Name>Outlook 连接器</Name>
       <Description>让 Everywhere 管理你的 Outlook 邮箱与日历。</Description>
-      <Readme>README.zh-hans.md</Readme>
+      <Readme>README.zh-hans.mod.md</Readme>
     </EverywhereModLocalization>
   </ItemGroup>
 
