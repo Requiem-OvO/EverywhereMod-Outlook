@@ -6,13 +6,15 @@ on:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
-    name: Pack and publish
+    name: Pack
     # The mod targets net11.0-windows10.0.19041.0 and packs against a Windows host build.
     runs-on: windows-latest
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout
@@ -89,21 +91,30 @@ jobs:
 
           dotnet build -c Release -t:EverywherePack
 
-      - name: Locate package
-        id: pkg
-        shell: pwsh
-        run: |
-          $pkg = Get-ChildItem -Path 'bin/Release' -Recurse -Filter '*.zip' |
-            Sort-Object LastWriteTime -Descending | Select-Object -First 1
-          if (-not $pkg) { throw 'No package was produced under bin/Release.' }
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-package
+          path: bin/Release/**/*.zip
+          if-no-files-found: error
 
-          Write-Host "Package: $($pkg.FullName)"
-          "path=$($pkg.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "name=$($pkg.Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+  publish:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download package artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: release-package
+          path: package
 
       - name: Upload to release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          files: ${{ steps.pkg.outputs.path }}
+          files: package/**/*.zip
           fail_on_unmatched_files: true
