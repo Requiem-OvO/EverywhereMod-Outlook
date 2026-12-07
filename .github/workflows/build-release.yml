@@ -1,0 +1,109 @@
+name: build release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Pack and publish
+    # The mod targets net11.0-windows10.0.19041.0 and packs against a Windows host build.
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Resolve host version
+        id: host
+        shell: pwsh
+        run: |
+          # Packaging needs the Everywhere host binaries. Everywhere.local.props is git-ignored,
+          # so the host is fetched from its own releases. EVERYWHERE_HOST_TAG pins an exact build;
+          # otherwise the latest release is used.
+          $tag = $env:EVERYWHERE_HOST_TAG
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            $release = Invoke-RestMethod `
+              -Uri 'https://api.github.com/repos/Sylinko/Everywhere/releases/latest' `
+              -Headers @{ 'User-Agent' = 'EverywhereMod-Outlook-CI' }
+            $tag = $release.tag_name
+          }
+
+          $asset = "Everywhere-Windows-x64-$tag.zip"
+          $url = "https://github.com/Sylinko/Everywhere/releases/download/$tag/$asset"
+          Write-Host "Host tag: $tag"
+          Write-Host "Asset:    $asset"
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "asset=$asset" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "url=$url" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+        env:
+          EVERYWHERE_HOST_TAG: ${{ vars.EVERYWHERE_HOST_TAG }}
+
+      - name: Download host
+        id: hostdir
+        shell: pwsh
+        run: |
+          $hostDir = Join-Path $env:RUNNER_TEMP 'everywhere-host'
+          New-Item -ItemType Directory -Path $hostDir -Force | Out-Null
+
+          $zip = Join-Path $env:RUNNER_TEMP 'everywhere-host.zip'
+          Invoke-WebRequest -Uri '${{ steps.host.outputs.url }}' -OutFile $zip -MaximumRedirection 10
+          Expand-Archive -Path $zip -DestinationPath $hostDir -Force
+
+          $manifest = Get-ChildItem -Path $hostDir -Recurse -Filter 'mod-host.json' |
+            Select-Object -First 1
+          if (-not $manifest) {
+            throw "mod-host.json not found under $hostDir; the asset layout may have changed."
+          }
+
+          # The archive may nest the binaries in a folder; the manifest marks the real root.
+          $root = $manifest.DirectoryName
+          Write-Host "Host root: $root"
+          Get-Content $manifest.FullName
+          "hostDir=$root" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Pack
+        shell: pwsh
+        run: |
+          # The SDK reads the host path from Everywhere.local.props, which is not committed.
+          $props = @"
+          <Project>
+            <PropertyGroup>
+              <EverywhereHost>${{ steps.hostdir.outputs.hostDir }}</EverywhereHost>
+            </PropertyGroup>
+          </Project>
+          "@
+          # UTF-8 without BOM: MSBuild rejects a BOM-prefixed props file.
+          [System.IO.File]::WriteAllText(
+            (Join-Path $env:GITHUB_WORKSPACE 'Everywhere.local.props'), $props,
+            (New-Object System.Text.UTF8Encoding($false)))
+
+          dotnet build -c Release -t:EverywherePack
+
+      - name: Locate package
+        id: pkg
+        shell: pwsh
+        run: |
+          $pkg = Get-ChildItem -Path 'bin/Release' -Recurse -Filter '*.zip' |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $pkg) { throw 'No package was produced under bin/Release.' }
+
+          Write-Host "Package: $($pkg.FullName)"
+          "path=$($pkg.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "name=$($pkg.Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Upload to release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: ${{ steps.pkg.outputs.path }}
+          fail_on_unmatched_files: true
