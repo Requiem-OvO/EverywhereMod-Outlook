@@ -32,6 +32,31 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     /// <inheritdoc />
     public override TablerIconKind? Icon => TablerIconKind.Mail;
 
+    /// <summary>
+    /// Shows the same icon the mod list uses. The host prefers this over <see cref="Icon"/>; the
+    /// Tabler glyph stays as the fallback for when the embedded asset cannot be read.
+    /// </summary>
+    public override ChatPluginBeautifulIcon? BeautifulIcon { get; } = LoadBeautifulIcon();
+
+    /// <summary>
+    /// Reads Assets/Icon.svg from the embedded resources and wraps it as an SVG icon payload.
+    /// </summary>
+    private static ChatPluginBeautifulIcon? LoadBeautifulIcon()
+    {
+        try
+        {
+            using var stream = typeof(OutlookChatPlugin).Assembly.GetManifestResourceStream("Outlook.Assets.Icon.svg");
+            return stream is null
+                ? null
+                : ChatPluginBeautifulIcon.FromStream(stream, ChatPluginImageFormat.Svg);
+        }
+        catch (Exception)
+        {
+            // A missing or unreadable icon must never stop the tools from loading.
+            return null;
+        }
+    }
+
     public OutlookChatPlugin(ToolContext toolContext)
         : base("outlook")
     {

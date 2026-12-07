@@ -1,7 +1,7 @@
 <Project Sdk="Everywhere.Modding.Sdk/1.0.0-beta.3">
 
   <PropertyGroup>
-    <Version>1.0.0</Version>
+    <Version>1.0.0-Alpha</Version>
     <RootNamespace>Outlook</RootNamespace>
     <AssemblyName>Outlook</AssemblyName>
     <EverywhereModId>io.github.requiem-ovo.outlook</EverywhereModId>
@@ -34,6 +34,12 @@
 
   <ItemGroup>
     <Content Include="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Embed the icon so the chat plugin can build its BeautifulIcon without depending on the
+         installed file layout. Assets/Icon.svg is still copied to the package for the mod list. -->
+    <EmbeddedResource Include="Assets/Icon.svg" LogicalName="Outlook.Assets.Icon.svg" />
   </ItemGroup>
 
 </Project>
