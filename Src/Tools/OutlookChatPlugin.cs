@@ -695,8 +695,26 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     ct)
                 .ConfigureAwait(false);
 
-            var created = await Calendar.CreateEventAsync(session, @event, ct).ConfigureAwait(false);
-            return WithNote($"Event created with id {created.Id}.", note);
+            try
+            {
+                var created = await Calendar.CreateEventAsync(session, @event, ct).ConfigureAwait(false);
+                return WithNote($"Event created with id {created.Id}.", note);
+            }
+            catch (GraphException e) when (IsForbidden(e))
+            {
+                // Microsoft can reject the attendee notification yet still create the event, and the
+                // error carries no id. Look the event up so the model is not told a create that
+                // actually happened has failed, which would make it retry and duplicate the event.
+                var found = await TryFindEventAsync(session, subject, start, ct).ConfigureAwait(false);
+                if (found?.Id is not { Length: > 0 } id)
+                {
+                    throw;
+                }
+
+                return WithNote(
+                    DescribeRejectedNotification(e, $"The event was created with id {id}, but"),
+                    note);
+            }
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -819,8 +837,24 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     ct)
                 .ConfigureAwait(false);
 
-            await Calendar.UpdateEventAsync(session, eventId, patch, ct).ConfigureAwait(false);
-            return WithNote($"Event {eventId} updated ({string.Join(", ", reported)}).", note);
+            try
+            {
+                await Calendar.UpdateEventAsync(session, eventId, patch, ct).ConfigureAwait(false);
+                return WithNote($"Event {eventId} updated ({string.Join(", ", reported)}).", note);
+            }
+            catch (GraphException e) when (IsForbidden(e))
+            {
+                // Re-read instead of reporting a failure: the update usually did land.
+                var after = await TryReadEventSummaryAsync(session, eventId, ct).ConfigureAwait(false);
+                if (after is null)
+                {
+                    throw;
+                }
+
+                return WithNote(
+                    DescribeRejectedNotification(e, $"The event was updated ({string.Join(", ", reported)}), but"),
+                    note);
+            }
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -855,12 +889,88 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     ct)
                 .ConfigureAwait(false);
 
-            await Calendar.DeleteEventAsync(session, eventId, ct).ConfigureAwait(false);
-            return WithNote($"Event {eventId} deleted.", note);
+            try
+            {
+                await Calendar.DeleteEventAsync(session, eventId, ct).ConfigureAwait(false);
+                return WithNote($"Event {eventId} deleted.", note);
+            }
+            catch (GraphException e) when (IsForbidden(e))
+            {
+                // A deletion that did not happen leaves the event readable, so this distinguishes
+                // "cancelled the notice but deleted" from a genuine refusal.
+                var after = await TryReadEventSummaryAsync(session, eventId, ct).ConfigureAwait(false);
+                if (after is not null)
+                {
+                    throw;
+                }
+
+                return WithNote(
+                    DescribeRejectedNotification(e, "The event was deleted, but"),
+                    note);
+            }
         }, cancellationToken).ConfigureAwait(false);
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /// <summary>
+    /// Tells whether Microsoft answered a calendar write with HTTP 403.
+    /// </summary>
+    /// <remarks>
+    /// Such a 403 is frequently not a permission problem: Microsoft rejects the attendee notification
+    /// of an event while still applying the write itself. Callers must therefore re-read the event
+    /// and report what actually happened instead of surfacing a bare failure.
+    /// </remarks>
+    private static bool IsForbidden(GraphException e) => e.StatusCode == 403;
+
+    /// <summary>
+    /// Looks up a just created event by its subject and time window.
+    /// </summary>
+    /// <remarks>
+    /// A create that Microsoft answers with 403 carries no event id, so the only way to learn whether
+    /// the event exists is to search for it. The window is centred on the requested start and padded by
+    /// a day on each side, because the wall-clock reading of the request may have been meant as UTC or
+    /// as local time and the event lands on whichever Graph chose. Anchoring on the request rather than
+    /// on the current time matters, since the event is usually in the future. The subject has to match
+    /// exactly and the newest match wins, so a repeated create resolves to the event this call produced
+    /// rather than an older one with the same subject.
+    /// </remarks>
+    private async Task<GraphEvent?> TryFindEventAsync(
+        OutlookAccountSession session,
+        string subject,
+        string start,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var anchor = ToolFormatting.ParseDateTime(start, "start");
+            var from = anchor.AddDays(-1);
+            var to = anchor.AddDays(1);
+
+            var events = await Calendar.ListEventsAsync(session, from, to, 50, cancellationToken).ConfigureAwait(false);
+            return events
+                .Where(e => string.Equals(e.Subject, subject, StringComparison.Ordinal))
+                .OrderByDescending(e => e.Start?.DateTime, StringComparer.Ordinal)
+                .FirstOrDefault();
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Explains a 403 that Microsoft returned for a calendar write, after re-reading the event to see
+    /// whether the change landed.
+    /// </summary>
+    private static string DescribeRejectedNotification(GraphException error, string outcome) =>
+        $"{outcome} Microsoft returned HTTP 403 while processing the attendee notification of this event, "
+        + "so the attendees may not have been notified. This is a Microsoft side rejection and not a missing "
+        + $"Graph permission: {error.Message}";
 
     /// <summary>
     /// Separator between list items inside user facing summaries. Localized because Chinese enumerates

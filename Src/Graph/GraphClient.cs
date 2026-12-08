@@ -174,9 +174,14 @@ public sealed class GraphClient(HttpClient httpClient)
             ? $"Microsoft Graph request failed with HTTP {status}."
             : $"Microsoft Graph request failed with HTTP {status}: {message}";
 
+        // A 403 on a write is very often not a permission problem at all: Microsoft rejects the
+        // attendee notification of a calendar event while still applying the write itself. Guessing
+        // "missing consent" here sent the model down the wrong path, so only state what is certain
+        // and let the caller decide, because only it knows whether the write actually landed.
         if (status == 403)
         {
-            text += " The account may not have consented to the required Microsoft Graph permissions.";
+            text += " The account may not have consented to the required Microsoft Graph permissions, "
+                + "or Microsoft may have rejected an attendee notification while still applying the change.";
         }
 
         throw new GraphException(text, status, code);
