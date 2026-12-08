@@ -674,23 +674,18 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     .ToList();
             }
 
-            var summary = string.Format(
-                LocaleKey.Outlook_Summary_CreateEvent.I18N(),
-                ToolFormatting.Clip(subject, 80),
-                startAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
-                zone,
-                accountSettings.Address);
-            if (reminderMinutesBeforeStart is { } r)
-            {
-                summary += Separator + string.Format(LocaleKey.Outlook_Summary_CreateEventReminder.I18N(), r);
-            }
-
-            if (attendees is { Length: > 0 })
-            {
-                summary += Separator + string.Format(
-                    LocaleKey.Outlook_Summary_CreateEventAttendees.I18N(),
-                    string.Join(Separator, attendees));
-            }
+            var summary = Detail(
+                Field(LocaleKey.Outlook_Field_Account, accountSettings.Address),
+                Field(LocaleKey.Outlook_Field_Subject, ToolFormatting.Clip(subject, 80)),
+                Field(LocaleKey.Outlook_Field_Time, FormatTimeRange(@event.Start, @event.End)),
+                Field(LocaleKey.Outlook_Field_Location, location),
+                Field(LocaleKey.Outlook_Field_Attendees, attendees is { Length: > 0 } ? string.Join(Separator, attendees) : null),
+                Field(
+                    LocaleKey.Outlook_Field_Reminder,
+                    reminderMinutesBeforeStart is { } r
+                        ? string.Format(LocaleKey.Outlook_Summary_CreateEventReminder.I18N(), r)
+                        : null),
+                Field(LocaleKey.Outlook_Field_Body, string.IsNullOrWhiteSpace(body) ? null : ToolFormatting.Clip(body, 200)));
 
             var note = await Context.EnsureAllowedAsync(
                     accountSettings,
@@ -737,61 +732,68 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             var (accountSettings, session) = Context.Resolve(account);
 
             var patch = new GraphEvent();
+            // Each entry is one "label: value" line of the approval card, rendered one per line so the
+            // reader can scan the change set instead of parsing a run-on sentence.
             var changes = new List<string>();
             var zone = ToolFormatting.ResolveTimeZone(timeZone);
 
             if (subject is not null)
             {
                 patch.Subject = subject;
-                changes.Add(string.Format(LocaleKey.Outlook_Change_Subject.I18N(), ToolFormatting.Clip(subject, 60)));
+                changes.Add(Field(LocaleKey.Outlook_Field_Subject, ToolFormatting.Clip(subject, 60)));
             }
 
             if (start is not null)
             {
                 var startAt = ToolFormatting.ParseWallClock(start, "start");
                 patch.Start = new GraphDateTimeTimeZone { DateTime = startAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = zone };
-                changes.Add(string.Format(
-                    LocaleKey.Outlook_Change_Start.I18N(),
-                    startAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
-                    zone));
+                changes.Add(Field(
+                    LocaleKey.Outlook_Field_Start,
+                    startAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)));
             }
 
             if (end is not null)
             {
                 var endAt = ToolFormatting.ParseWallClock(end, "end");
                 patch.End = new GraphDateTimeTimeZone { DateTime = endAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = zone };
-                changes.Add(string.Format(
-                    LocaleKey.Outlook_Change_End.I18N(),
-                    endAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
-                    zone));
+                changes.Add(Field(
+                    LocaleKey.Outlook_Field_End,
+                    endAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)));
             }
 
             if (location is not null)
             {
                 patch.Location = new GraphLocation { DisplayName = location };
-                changes.Add(string.Format(LocaleKey.Outlook_Change_Location.I18N(), ToolFormatting.Clip(location, 60)));
+                changes.Add(Field(LocaleKey.Outlook_Field_Location, ToolFormatting.Clip(location, 60)));
             }
 
             if (body is not null)
             {
                 patch.Body = new GraphItemBody { ContentType = "Text", Content = body };
-                changes.Add(LocaleKey.Outlook_Change_Body.I18N());
+                // Showing the real text is the default because it is what the user needs to decide.
+                // The setting lets a user with long descriptions keep the card compact.
+                var bodyText = Context.Manager.Settings.ShowFullBodyInApproval
+                    ? ToolFormatting.Clip(body, 500)
+                    : LocaleKey.Outlook_Change_BodyValue.I18N();
+                changes.Add(Field(LocaleKey.Outlook_Field_Body, bodyText));
             }
 
             if (reminderMinutesBeforeStart is { } minutes)
             {
                 patch.IsReminderOn = minutes > 0;
                 patch.ReminderMinutesBeforeStart = minutes;
-                changes.Add(minutes > 0
-                    ? string.Format(LocaleKey.Outlook_Change_Reminder.I18N(), minutes)
-                    : LocaleKey.Outlook_Change_ReminderOff.I18N());
+                changes.Add(Field(LocaleKey.Outlook_Field_Reminder, minutes > 0
+                    ? string.Format(LocaleKey.Outlook_Change_ReminderValue.I18N(), minutes)
+                    : LocaleKey.Outlook_Change_ReminderOffValue.I18N()));
             }
 
             var current = await TryReadEventSummaryAsync(session, eventId, ct).ConfigureAwait(false);
-            var summary = string.Format(
-                LocaleKey.Outlook_Summary_UpdateEvent.I18N(),
-                DescribeEvent(current, eventId, accountSettings.Address),
-                string.Join(Separator, changes));
+            var summary = Detail(
+                Field(LocaleKey.Outlook_Field_Account, accountSettings.Address),
+                Field(LocaleKey.Outlook_Field_Subject, current?.Subject is { Length: > 0 } s ? ToolFormatting.Clip(s, 80) : null),
+                Field(LocaleKey.Outlook_Field_Time, FormatTimeRange(current?.Start, current?.End)),
+                // The heading carries a trailing colon and each change follows on its own indented line.
+                changes.Count > 0 ? $"{LocaleKey.Outlook_Field_Changes.I18N()}:\n{string.Join("\n", changes.Select(c => "- " + c))}" : string.Empty);
             var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.CalendarWrite,
@@ -818,9 +820,16 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             var (accountSettings, session) = Context.Resolve(account);
 
             var current = await TryReadEventSummaryAsync(session, eventId, ct).ConfigureAwait(false);
-            var summary = string.Format(
-                LocaleKey.Outlook_Summary_DeleteEvent.I18N(),
-                DescribeEvent(current, eventId, accountSettings.Address));
+            var summary = Detail(
+                Field(LocaleKey.Outlook_Field_Account, accountSettings.Address),
+                Field(LocaleKey.Outlook_Field_Subject, current?.Subject is { Length: > 0 } s ? ToolFormatting.Clip(s, 80) : null),
+                Field(LocaleKey.Outlook_Field_Time, FormatTimeRange(current?.Start, current?.End)),
+                Field(LocaleKey.Outlook_Field_Location, current?.Location?.DisplayName),
+                Field(
+                    LocaleKey.Outlook_Field_Attendees,
+                    current?.Attendees is { Count: > 0 } list
+                        ? string.Join(Separator, list.Select(a => a.EmailAddress?.Address).Where(a => !string.IsNullOrWhiteSpace(a)))
+                        : null));
             var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.CalendarWrite,
@@ -842,32 +851,47 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     /// </summary>
     private static string Separator => LocaleKey.Outlook_Summary_Separator.I18N();
 
+    /// <summary>
+    /// Builds one "label: value" line of an approval card detail block.
+    /// </summary>
+    /// <remarks>
+    /// The card header is a plain wrapping <c>TextBlock</c>, so the detail block is laid out with
+    /// newlines rather than any markup. Blank values are dropped so the card never shows an empty row.
+    /// </remarks>
+    private static string Field(string labelKey, string? value) =>
+        string.IsNullOrWhiteSpace(value) ? string.Empty : $"{labelKey.I18N()}: {value}";
+
+    /// <summary>
+    /// Joins non-empty lines of an approval card detail block.
+    /// </summary>
+    private static string Detail(params string[] lines) =>
+        string.Join("\n", lines.Where(l => !string.IsNullOrWhiteSpace(l)));
+
+    /// <summary>
+    /// Renders the start and end of an event as one readable range in the system time zone.
+    /// </summary>
+    /// <remarks>
+    /// The zone name is omitted because the reader is the user viewing their own calendar, and the
+    /// repeated date is dropped when both ends fall on the same day. Times are always shown, so a
+    /// multi-day event still reads unambiguously.
+    /// </remarks>
+    private static string? FormatTimeRange(GraphDateTimeTimeZone? start, GraphDateTimeTimeZone? end)
+    {
+        var from = ToolFormatting.LocalMoment(start);
+        if (string.IsNullOrWhiteSpace(from)) return null;
+
+        var to = ToolFormatting.LocalMoment(end);
+        if (string.IsNullOrWhiteSpace(to)) return from;
+
+        // "2026-12-10 10:00 → 11:00" when the event stays inside one day.
+        var sameDay = from.Length >= 10 && to.Length >= 10 &&
+                      string.Equals(from[..10], to[..10], StringComparison.Ordinal);
+        return sameDay ? $"{from} → {to[11..]}" : $"{from} → {to}";
+    }
+
     private static GraphRecipient BuildRecipient(string address) =>
         new() { EmailAddress = new GraphEmailAddress { Address = address.Trim() } };
 
-    /// <summary>
-    /// Renders an event as readable text for an approval prompt: subject and time first, with the opaque
-    /// Graph id kept short at the end. The id alone is unusable for a human decision, and printing it in
-    /// full pushes the meaningful part of the change out of view.
-    /// </summary>
-    private static string DescribeEvent(GraphEvent? @event, string eventId, string address)
-    {
-        if (@event?.Subject is not { Length: > 0 } subject)
-        {
-            return string.Format(LocaleKey.Outlook_Describe_Event_Fallback.I18N(), Shorten(eventId), address);
-        }
-
-        var when = @event.Start is null
-            ? string.Empty
-            : string.Format(LocaleKey.Outlook_Describe_EventWhen.I18N(), ToolFormatting.DateTime(@event.Start));
-
-        return string.Format(
-            LocaleKey.Outlook_Describe_Event.I18N(),
-            ToolFormatting.Clip(subject, 80),
-            when,
-            address,
-            Shorten(eventId));
-    }
 
     /// <summary>
     /// Keeps the tail of an opaque Graph id, which is what distinguishes events that share a prefix.

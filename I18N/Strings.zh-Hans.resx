@@ -18,6 +18,8 @@
   <data name="Outlook_Settings_ConnectFailed" xml:space="preserve"><value>登录失败</value></data>
   <data name="Outlook_Settings_ConnectCancelled" xml:space="preserve"><value>登录已取消或超时。</value></data>
   <data name="Outlook_Settings_Connected" xml:space="preserve"><value>已连接</value></data>
+  <data name="Outlook_Settings_ShowFullBody" xml:space="preserve"><value>在权限确认卡片中显示完整说明</value></data>
+  <data name="Outlook_Settings_ShowFullBodyDescription" xml:space="preserve"><value>开启后，权限确认卡片会显示日程说明的完整内容。关闭后卡片更紧凑，说明处仅显示占位提示。</value></data>
   <data name="Outlook_Permission_CalendarRead" xml:space="preserve"><value>读取日历</value></data>
   <data name="Outlook_Permission_CalendarWrite" xml:space="preserve"><value>写入/修改日历</value></data>
   <data name="Outlook_Permission_MailRead" xml:space="preserve"><value>读取邮件</value></data>
@@ -44,16 +46,21 @@
   <data name="Outlook_Summary_CreateDraft" xml:space="preserve"><value>在 {0} 中创建草稿，收件人 {1} —「{2}」</value></data>
   <data name="Outlook_Summary_UpdateMessage" xml:space="preserve"><value>修改 {0}：{1}</value></data>
   <data name="Outlook_Summary_DeleteMessage" xml:space="preserve"><value>将 {0} 移至“已删除邮件”</value></data>
-  <data name="Outlook_Summary_CreateEvent" xml:space="preserve"><value>在 {3} 中创建日程「{0}」，时间 {1} {2}</value></data>
   <data name="Outlook_Summary_CreateEventReminder" xml:space="preserve"><value>提前 {0} 分钟提醒</value></data>
   <data name="Outlook_Summary_CreateEventAttendees" xml:space="preserve"><value>参会者 {0}</value></data>
-  <data name="Outlook_Summary_UpdateEvent" xml:space="preserve"><value>修改 {0}：{1}</value></data>
-  <data name="Outlook_Summary_DeleteEvent" xml:space="preserve"><value>删除 {0}</value></data>
   <data name="Outlook_Summary_Separator" xml:space="preserve"><value>、</value></data>
+  <!-- 权限确认卡片详情块中的字段标签，每行一个。 -->
+  <data name="Outlook_Field_Account" xml:space="preserve"><value>账户</value></data>
+  <data name="Outlook_Field_Subject" xml:space="preserve"><value>日程名称</value></data>
+  <data name="Outlook_Field_Time" xml:space="preserve"><value>时间</value></data>
+  <data name="Outlook_Field_Start" xml:space="preserve"><value>开始</value></data>
+  <data name="Outlook_Field_End" xml:space="preserve"><value>结束</value></data>
+  <data name="Outlook_Field_Location" xml:space="preserve"><value>地点</value></data>
+  <data name="Outlook_Field_Attendees" xml:space="preserve"><value>参会者</value></data>
+  <data name="Outlook_Field_Reminder" xml:space="preserve"><value>提醒</value></data>
+  <data name="Outlook_Field_Body" xml:space="preserve"><value>说明</value></data>
+  <data name="Outlook_Field_Changes" xml:space="preserve"><value>变更</value></data>
   <!-- 可读描述辅助文本。 -->
-  <data name="Outlook_Describe_Event_Fallback" xml:space="preserve"><value>{1} 的日程 {0}</value></data>
-  <data name="Outlook_Describe_Event" xml:space="preserve"><value>「{0}」{1}（{2}，id {3}）</value></data>
-  <data name="Outlook_Describe_EventWhen" xml:space="preserve"><value>，时间 {0}</value></data>
   <data name="Outlook_Describe_Message_Fallback" xml:space="preserve"><value>{1} 的邮件 {0}</value></data>
   <data name="Outlook_Describe_Message" xml:space="preserve"><value>「{0}」{1}（{2}，id {3}）</value></data>
   <data name="Outlook_Describe_MessageFrom" xml:space="preserve"><value>发件人 {0}</value></data>
@@ -70,13 +77,9 @@
   <data name="Outlook_Change_MarkUnread" xml:space="preserve"><value>标记为未读</value></data>
   <data name="Outlook_Change_Categories" xml:space="preserve"><value>分类=[{0}]</value></data>
   <data name="Outlook_Change_Importance" xml:space="preserve"><value>重要性={0}</value></data>
-  <data name="Outlook_Change_Subject" xml:space="preserve"><value>主题=「{0}」</value></data>
-  <data name="Outlook_Change_Start" xml:space="preserve"><value>开始={0} {1}</value></data>
-  <data name="Outlook_Change_End" xml:space="preserve"><value>结束={0} {1}</value></data>
-  <data name="Outlook_Change_Location" xml:space="preserve"><value>地点=「{0}」</value></data>
-  <data name="Outlook_Change_Body" xml:space="preserve"><value>正文</value></data>
-  <data name="Outlook_Change_Reminder" xml:space="preserve"><value>提醒=提前 {0} 分钟</value></data>
-  <data name="Outlook_Change_ReminderOff" xml:space="preserve"><value>提醒=关闭</value></data>
+  <data name="Outlook_Change_BodyValue" xml:space="preserve"><value>将被替换</value></data>
+  <data name="Outlook_Change_ReminderValue" xml:space="preserve"><value>提前 {0} 分钟</value></data>
+  <data name="Outlook_Change_ReminderOffValue" xml:space="preserve"><value>关闭</value></data>
   <!-- OAuth 重定向后返回给浏览器的页面。 -->
   <data name="Outlook_Browser_SignInComplete" xml:space="preserve"><value>登录完成，可以关闭此标签页。</value></data>
   <data name="Outlook_Browser_SignInFailed" xml:space="preserve"><value>登录失败，可以关闭此标签页。</value></data>

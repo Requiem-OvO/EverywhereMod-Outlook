@@ -19,6 +19,8 @@ public sealed class OutlookSettings : ObservableObject
 
     private string? _defaultAccountId;
 
+    private bool _showFullBodyInApproval = true;
+
     /// <summary>
     /// Identifier of the account used when a tool call does not specify one.
     /// </summary>
@@ -28,6 +30,18 @@ public sealed class OutlookSettings : ObservableObject
         set => SetProperty(ref _defaultAccountId, value);
     }
 
+    /// <summary>
+    /// Whether an approval card shows the full description of an event instead of a placeholder.
+    /// </summary>
+    /// <remarks>
+    /// Full text is the default because it is what the user needs to decide. Turning it off keeps
+    /// the card compact when descriptions are long.
+    /// </remarks>
+    public bool ShowFullBodyInApproval
+    {
+        get => _showFullBodyInApproval;
+        set => SetProperty(ref _showFullBodyInApproval, value);
+    }
     /// <summary>
     /// Raised whenever the account list or the default account changes.
     /// </summary>

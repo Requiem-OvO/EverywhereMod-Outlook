@@ -38,8 +38,23 @@ public sealed class OutlookSettingsBuilder : IDisposable
             ControlDataContext = _manager
         };
 
+        // SettingsBooleanItem binds its Value two-way, so the toggle writes straight back to settings.
+        var showBodyItem = new SettingsBooleanItem
+        {
+            HeaderKey = new DynamicLocaleKey(LocaleKey.Outlook_Settings_ShowFullBody),
+            DescriptionKey = new DynamicLocaleKey(LocaleKey.Outlook_Settings_ShowFullBodyDescription),
+            Value = _manager.Settings.ShowFullBodyInApproval
+        };
+        showBodyItem.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == SettingsItem.ValueProperty && e.NewValue is bool enabled)
+            {
+                _manager.Settings.ShowFullBodyInApproval = enabled;
+            }
+        };
+
         _accountsGroup.Children = [controlItem];
-        _items = [_accountsGroup];
+        _items = [_accountsGroup, showBodyItem];
 
         _manager.Changed += OnManagerChanged;
     }

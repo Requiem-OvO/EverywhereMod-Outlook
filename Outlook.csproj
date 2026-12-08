@@ -1,7 +1,7 @@
 <Project Sdk="Everywhere.Modding.Sdk/1.0.0-beta.3">
 
   <PropertyGroup>
-    <Version>1.0.1-Alpha</Version>
+    <Version>1.0.3-Alpha</Version>
     <RootNamespace>Outlook</RootNamespace>
     <AssemblyName>Outlook</AssemblyName>
     <EverywhereModId>io.github.requiem-ovo.outlook</EverywhereModId>

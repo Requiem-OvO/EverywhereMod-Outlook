@@ -134,6 +134,30 @@ public static class ToolFormatting
     }
 
     /// <summary>
+    /// Renders a Graph date/time pair in the machine's local time zone without naming the zone.
+    /// </summary>
+    /// <remarks>
+    /// Used for the approval card, where the reader is the user looking at their own screen and the
+    /// zone name is noise. <see cref="DateTime"/> keeps naming the zone because its reader is the
+    /// model, which must be able to tell the user which time is meant.
+    /// </remarks>
+    public static string LocalMoment(GraphDateTimeTimeZone? value)
+    {
+        if (value?.DateTime is null)
+        {
+            return string.Empty;
+        }
+
+        if (!TryToInstant(value.DateTime, value.TimeZone, out var instant))
+        {
+            return value.DateTime;
+        }
+
+        var local = TimeZoneInfo.ConvertTime(instant, TimeZoneInfo.Local);
+        return local.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
     /// Renders an instant in the machine's local time zone, always naming the zone so the model can
     /// tell the user which time is meant.
     /// </summary>
