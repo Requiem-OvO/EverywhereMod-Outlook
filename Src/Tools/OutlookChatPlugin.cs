@@ -735,12 +735,16 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             // Each entry is one "label: value" line of the approval card, rendered one per line so the
             // reader can scan the change set instead of parsing a run-on sentence.
             var changes = new List<string>();
+            // The model must always see what was actually written, so it keeps a parallel list that
+            // is not affected by the card compaction setting.
+            var reported = new List<string>();
             var zone = ToolFormatting.ResolveTimeZone(timeZone);
 
             if (subject is not null)
             {
                 patch.Subject = subject;
                 changes.Add(Field(LocaleKey.Outlook_Field_Subject, ToolFormatting.Clip(subject, 60)));
+                reported.Add(Field(LocaleKey.Outlook_Field_Subject, ToolFormatting.Clip(subject, 60)));
             }
 
             if (start is not null)
@@ -748,6 +752,9 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 var startAt = ToolFormatting.ParseWallClock(start, "start");
                 patch.Start = new GraphDateTimeTimeZone { DateTime = startAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = zone };
                 changes.Add(Field(
+                    LocaleKey.Outlook_Field_Start,
+                    startAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)));
+                reported.Add(Field(
                     LocaleKey.Outlook_Field_Start,
                     startAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)));
             }
@@ -759,12 +766,16 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 changes.Add(Field(
                     LocaleKey.Outlook_Field_End,
                     endAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)));
+                reported.Add(Field(
+                    LocaleKey.Outlook_Field_End,
+                    endAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)));
             }
 
             if (location is not null)
             {
                 patch.Location = new GraphLocation { DisplayName = location };
                 changes.Add(Field(LocaleKey.Outlook_Field_Location, ToolFormatting.Clip(location, 60)));
+                reported.Add(Field(LocaleKey.Outlook_Field_Location, ToolFormatting.Clip(location, 60)));
             }
 
             if (body is not null)
@@ -776,6 +787,9 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     ? ToolFormatting.Clip(body, 500)
                     : LocaleKey.Outlook_Change_BodyValue.I18N();
                 changes.Add(Field(LocaleKey.Outlook_Field_Body, bodyText));
+                // The setting only compacts the card. The model still needs the real text, otherwise
+                // it cannot tell the user what the event description now says.
+                reported.Add(Field(LocaleKey.Outlook_Field_Body, ToolFormatting.Clip(body, 500)));
             }
 
             if (reminderMinutesBeforeStart is { } minutes)
@@ -783,6 +797,9 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 patch.IsReminderOn = minutes > 0;
                 patch.ReminderMinutesBeforeStart = minutes;
                 changes.Add(Field(LocaleKey.Outlook_Field_Reminder, minutes > 0
+                    ? string.Format(LocaleKey.Outlook_Change_ReminderValue.I18N(), minutes)
+                    : LocaleKey.Outlook_Change_ReminderOffValue.I18N()));
+                reported.Add(Field(LocaleKey.Outlook_Field_Reminder, minutes > 0
                     ? string.Format(LocaleKey.Outlook_Change_ReminderValue.I18N(), minutes)
                     : LocaleKey.Outlook_Change_ReminderOffValue.I18N()));
             }
@@ -803,7 +820,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 .ConfigureAwait(false);
 
             await Calendar.UpdateEventAsync(session, eventId, patch, ct).ConfigureAwait(false);
-            return WithNote($"Event {eventId} updated ({string.Join(", ", changes)}).", note);
+            return WithNote($"Event {eventId} updated ({string.Join(", ", reported)}).", note);
         }, cancellationToken).ConfigureAwait(false);
     }
 
