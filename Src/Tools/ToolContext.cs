@@ -26,14 +26,17 @@ public sealed class ToolContext(OutlookAccountManager manager, PermissionGate ga
         var resolved = Manager.Settings.Resolve(account);
         if (resolved is null)
         {
+            // Do not enumerate the configured addresses: this runs before any permission gate, so a
+            // message that lists them would hand the model the address of every account, including
+            // ones the user denied all access to. The model can ask for list_accounts instead.
             var known = Manager.Settings.Accounts.Count == 0
                 ? "no account is connected"
-                : "known accounts: " + string.Join(", ", Manager.Settings.Accounts.Select(a => a.Address));
+                : "the requested account is not connected";
 
             throw new OutlookToolException(
                 string.IsNullOrWhiteSpace(account)
                     ? $"No default Outlook account is available ({known}). Ask the user to connect an account in the Outlook mod settings."
-                    : $"No connected Outlook account matches '{account}' ({known}). Call outlook_list_accounts to see the available accounts.");
+                    : $"No connected Outlook account matches the request ({known}). Call outlook_list_accounts to list the connected accounts.");
         }
 
         var session = Manager.TryGetSession(resolved.Id)
@@ -118,6 +121,9 @@ public static class ToolFormatting
     /// UTC. Rendering that verbatim would make "15:00 Beijing time" appear as "07:00 UTC", so the model
     /// could report the wrong time back to the user. Converting to the local zone keeps the value
     /// aligned with how the user speaks.
+    /// The stored zone is appended whenever it differs from the local one, because the local rendering
+    /// alone leaves the model guessing: an event booked as 09:00 UTC for a colleague abroad reads as
+    /// 17:00 locally, and the model would otherwise have to convert back to recover what was asked for.
     /// </remarks>
     public static string DateTime(GraphDateTimeTimeZone? value)
     {
@@ -126,11 +132,60 @@ public static class ToolFormatting
             return string.Empty;
         }
 
-        return TryToInstant(value.DateTime, value.TimeZone, out var instant)
-            ? RenderLocal(instant)
-            : string.IsNullOrWhiteSpace(value.TimeZone)
+        if (!TryToInstant(value.DateTime, value.TimeZone, out var instant))
+        {
+            return string.IsNullOrWhiteSpace(value.TimeZone)
                 ? value.DateTime
                 : $"{value.DateTime} ({value.TimeZone})";
+        }
+
+        var rendered = RenderLocal(instant);
+
+        // Only worth saying when the two readings actually differ; repeating an identical local value
+        // would just be noise in every tool result.
+        var storedZone = value.TimeZone?.Trim();
+        if (string.IsNullOrWhiteSpace(storedZone) || SameZone(storedZone, TimeZoneInfo.Local))
+        {
+            return rendered;
+        }
+
+        return $"{rendered} [stored: {Compact(value.DateTime)} {storedZone}]";
+    }
+
+    /// <summary>
+    /// Trims a Graph wall-clock reading down to minutes, dropping the fractional seconds Graph adds.
+    /// </summary>
+    private static string Compact(string wallClock) =>
+        System.DateTime.TryParse(
+            wallClock,
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None,
+            out var parsed)
+            ? parsed.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+            : wallClock;
+
+    /// <summary>
+    /// Tells whether a Graph time zone name denotes the given zone, tolerating the Windows/IANA mix.
+    /// </summary>
+    private static bool SameZone(string graphZone, TimeZoneInfo zone)
+    {
+        if (string.Equals(graphZone, zone.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        try
+        {
+            return string.Equals(
+                TimeZoneInfo.FindSystemTimeZoneById(graphZone).Id,
+                zone.Id,
+                StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            // An unknown name cannot be proven equal, so the stored value is shown rather than hidden.
+            return false;
+        }
     }
 
     /// <summary>
@@ -171,7 +226,12 @@ public static class ToolFormatting
     /// Combines a wall-clock reading with the zone it belongs to into an absolute instant.
     /// </summary>
     /// <returns><see langword="false"/> when the zone is missing or unknown, so callers can fall back to the raw value.</returns>
-    private static bool TryToInstant(string wallClock, string? timeZone, out DateTimeOffset instant)
+    /// <remarks>
+    /// Public so callers that must compare two <see cref="GraphDateTimeTimeZone"/> readings can do so
+    /// as instants instead of as bare strings: Graph may echo a value back in a different zone than
+    /// the one it was written in, which makes a textual comparison wrong.
+    /// </remarks>
+    public static bool TryToInstant(string wallClock, string? timeZone, out DateTimeOffset instant)
     {
         instant = default;
 
@@ -246,26 +306,38 @@ public static class ToolFormatting
     }
 
     /// <summary>
-    /// Parses a date/time value and keeps only its wall-clock reading, without shifting it to UTC.
+    /// Parses a date/time value into the wall clock reading of <paramref name="zone"/>.
     /// </summary>
     /// <remarks>
-    /// Used together with <see cref="ResolveTimeZone"/>: the caller decides which time zone the
-    /// wall-clock reading belongs to, so "2026-12-09T18:00:00" can mean 18:00 in the user's own zone.
-    /// An explicit offset in the input is accepted and only its wall-clock component is kept.
+    /// A value carrying "Z" or an explicit offset denotes an instant, which is converted into
+    /// <paramref name="zone"/> before its wall clock is taken. A value without an offset is treated
+    /// as already being a wall clock in that zone, which is what the tools document.
     /// </remarks>
-    public static System.DateTime ParseWallClock(string value, string parameterName)
+    public static System.DateTime? TryParseWallClock(string value, TimeZoneInfo zone, string parameterName)
     {
-        if (System.DateTime.TryParse(
+        // RoundtripKind records in Kind whether the input carried "Z" or an offset, which is the one
+        // reliable way to tell an instant from a bare wall clock. Detecting it from the text instead
+        // misses every form the parser also accepts: "+08" and "+8" (hour-only offsets) and a value
+        // with trailing whitespace such as "…Z " all parse as instants but match no simple suffix, so
+        // they were stored as a bare wall clock and landed hours away.
+        if (!System.DateTime.TryParse(
                 value,
                 System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.None,
+                System.Globalization.DateTimeStyles.RoundtripKind,
                 out var parsed))
         {
-            return parsed;
+            return null;
         }
 
-        throw new OutlookToolException(
-            $"Could not parse '{value}' for {parameterName}. Use an ISO 8601 value such as 2026-12-07T09:00:00Z.");
+        return parsed.Kind switch
+        {
+            // The input named an absolute instant, so move it onto the caller's zone before taking the
+            // wall-clock reading. Kind == Local means an offset was parsed and already applied.
+            System.DateTimeKind.Utc => System.TimeZoneInfo.ConvertTimeFromUtc(parsed, zone),
+            System.DateTimeKind.Local => System.TimeZoneInfo.ConvertTime(parsed, zone),
+            // No offset in the input: the caller already spoke in wall clock terms for this zone.
+            _ => System.DateTime.SpecifyKind(parsed, System.DateTimeKind.Unspecified)
+        };
     }
 
     /// <summary>
@@ -297,6 +369,17 @@ public static class ToolFormatting
             throw new OutlookToolException(
                 $"Unknown time zone '{timeZone}'. Use a Windows id such as 'China Standard Time' or an IANA id such as 'Asia/Shanghai'.");
         }
+    }
+
+    /// <summary>
+    /// Resolves a user supplied time zone into a <see cref="TimeZoneInfo"/>, defaulting to UTC.
+    /// </summary>
+    public static TimeZoneInfo ResolveZoneInfo(string? timeZone)
+    {
+        var id = ResolveTimeZone(timeZone);
+        return string.Equals(id, "UTC", StringComparison.Ordinal)
+            ? TimeZoneInfo.Utc
+            : TimeZoneInfo.FindSystemTimeZoneById(id);
     }
 
     /// <summary>

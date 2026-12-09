@@ -92,7 +92,9 @@ public sealed class GraphRecurrencePattern
     public int? Interval { get; set; }
     public List<string>? DaysOfWeek { get; set; }
     public int? DayOfMonth { get; set; }
-    public int? FirstDayOfWeek { get; set; }
+    // Graph sends a dayOfWeek enum name here (for example "sunday"), not a number. Typing it as int
+    // made the deserializer throw on every weekly recurrence, which broke reading such events.
+    public string? FirstDayOfWeek { get; set; }
     public string? Index { get; set; }
     public int? Month { get; set; }
 }

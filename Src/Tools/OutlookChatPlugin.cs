@@ -668,8 +668,13 @@ public sealed class OutlookChatPlugin : ModChatPlugin
         return await RunAsync(async ct =>
         {
             var zone = ToolFormatting.ResolveTimeZone(timeZone);
-            var startAt = ToolFormatting.ParseWallClock(start, "start");
-            var endAt = ToolFormatting.ParseWallClock(end, "end");
+            var zoneInfo = ToolFormatting.ResolveZoneInfo(timeZone);
+            var startAt = ToolFormatting.TryParseWallClock(start, zoneInfo, "start")
+                          ?? throw new OutlookToolException(
+                              $"Could not parse '{start}' for start. Use an ISO 8601 value such as 2026-12-07T09:00:00Z.");
+            var endAt = ToolFormatting.TryParseWallClock(end, zoneInfo, "end")
+                        ?? throw new OutlookToolException(
+                            $"Could not parse '{end}' for end. Use an ISO 8601 value such as 2026-12-07T09:00:00Z.");
             if (endAt <= startAt)
             {
                 throw new OutlookToolException("end must be later than start.");
@@ -798,6 +803,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             // is not affected by the card compaction setting.
             var reported = new List<string>();
             var zone = ToolFormatting.ResolveTimeZone(timeZone);
+            var zoneInfo = ToolFormatting.ResolveZoneInfo(timeZone);
 
             if (subject is not null)
             {
@@ -808,7 +814,9 @@ public sealed class OutlookChatPlugin : ModChatPlugin
 
             if (start is not null)
             {
-                var startAt = ToolFormatting.ParseWallClock(start, "start");
+                var startAt = ToolFormatting.TryParseWallClock(start, zoneInfo, "start")
+                              ?? throw new OutlookToolException(
+                                  $"Could not parse '{start}' for start. Use an ISO 8601 value such as 2026-12-07T09:00:00Z.");
                 patch.Start = new GraphDateTimeTimeZone { DateTime = startAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = zone };
                 changes.Add(Field(
                     LocaleKey.Outlook_Field_Start,
@@ -820,7 +828,9 @@ public sealed class OutlookChatPlugin : ModChatPlugin
 
             if (end is not null)
             {
-                var endAt = ToolFormatting.ParseWallClock(end, "end");
+                var endAt = ToolFormatting.TryParseWallClock(end, zoneInfo, "end")
+                            ?? throw new OutlookToolException(
+                                $"Could not parse '{end}' for end. Use an ISO 8601 value such as 2026-12-07T09:00:00Z.");
                 patch.End = new GraphDateTimeTimeZone { DateTime = endAt.ToString("yyyy-MM-ddTHH:mm:ss"), TimeZone = zone };
                 changes.Add(Field(
                     LocaleKey.Outlook_Field_End,
@@ -886,9 +896,16 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             }
             catch (GraphException e) when (IsForbidden(e))
             {
-                // Re-read instead of reporting a failure: the update usually did land.
-                var after = await TryReadEventSummaryAsync(session, eventId, ct).ConfigureAwait(false);
-                if (after is null)
+                // The update usually lands, but mere existence proves nothing: compare the fields that
+                // were actually requested. A genuine rejection leaves the old values in place and must
+                // not be reported as success.
+                // A body change cannot be checked against the summary read, which does not select it, so
+                // that case re-reads the full event instead of quietly counting as applied.
+                var after = patch.Body is null
+                    ? await TryReadEventSummaryAsync(session, eventId, ct).ConfigureAwait(false)
+                    : await TryReadEventAsync(session, eventId, ct).ConfigureAwait(false);
+                var applied = after is not null && PatchApplied(after, subject, location, reminderMinutesBeforeStart, patch);
+                if (!applied)
                 {
                     throw;
                 }
@@ -943,8 +960,10 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             {
                 // A deletion that did not happen leaves the event readable, so this distinguishes
                 // "cancelled the notice but deleted" from a genuine refusal.
-                var after = await TryReadEventSummaryAsync(session, eventId, ct).ConfigureAwait(false);
-                if (after is not null)
+                // Only a 404 proves the event is gone; any other read failure leaves the outcome
+                // unknown and must not be reported as a successful deletion.
+                var gone = await IsEventGoneAsync(session, eventId, ct).ConfigureAwait(false);
+                if (gone != true)
                 {
                     throw;
                 }
@@ -967,6 +986,149 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     /// and report what actually happened instead of surfacing a bare failure.
     /// </remarks>
     private static bool IsForbidden(GraphException e) => e.StatusCode == 403;
+
+    /// <summary>
+    /// Reports whether an event is gone, judged strictly by a 404 from Microsoft Graph.
+    /// </summary>
+    /// <returns>
+    /// <see langword="true"/> when Graph says the event does not exist, <see langword="false"/> when it
+    /// was read successfully, and <see langword="null"/> when the check itself failed and the outcome
+    /// is therefore unknown.
+    /// </returns>
+    /// <remarks>
+    /// A deletion answered with 403 means Microsoft rejected the cancellation notice; whether the
+    /// event was removed anyway can only be settled by a read. Treating a transient failure of that
+    /// read as proof of deletion would tell the model an event is gone while it still exists.
+    /// </remarks>
+    private async Task<bool?> IsEventGoneAsync(
+        OutlookAccountSession session,
+        string eventId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Calendar.GetEventSummaryAsync(session, eventId, cancellationToken).ConfigureAwait(false);
+            return false;
+        }
+        catch (GraphException e) when (e.StatusCode == 404)
+        {
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Checks whether a re-read event really carries the values an update asked for.
+    /// </summary>
+    /// <remarks>
+    /// Used only to interpret a 403 from Microsoft: the write is applied before the attendee
+    /// notification is rejected, so the stored fields prove whether the patch landed. Only fields the
+    /// caller actually requested are compared; a mismatch in any of them means the change was refused
+    /// and the caller must surface the failure instead of a success.
+    /// </remarks>
+    private static bool PatchApplied(
+        GraphEvent after,
+        string? subject,
+        string? location,
+        int? reminderMinutesBeforeStart,
+        GraphEvent patch)
+    {
+        if (subject is not null && !string.Equals(after.Subject, subject, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (location is not null &&
+            !string.Equals(after.Location?.DisplayName ?? string.Empty, location, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (reminderMinutesBeforeStart is { } minutes)
+        {
+            var expectedOn = minutes > 0;
+            if (after.IsReminderOn != expectedOn)
+            {
+                return false;
+            }
+
+            if (expectedOn && after.ReminderMinutesBeforeStart != minutes)
+            {
+                return false;
+            }
+        }
+
+        // Graph does not promise to echo a time back in the zone it was written in: a GET without a
+        // "Prefer: outlook.timezone" header returns start/end in UTC. Comparing the text would then
+        // treat a landed write as refused whenever the target zone is not UTC, so the two readings
+        // are resolved to instants and compared as such.
+        if (patch.Start is not null && !SameMoment(after.Start, patch.Start))
+        {
+            return false;
+        }
+
+        if (patch.End is not null && !SameMoment(after.End, patch.End))
+        {
+            return false;
+        }
+
+        // A body patch can only be judged against a read that actually selected the body. Returning
+        // true without looking would report a rejected description as written, because every other
+        // field of a body-only update is null and trivially matches.
+        if (patch.Body?.Content is { } wantedBody)
+        {
+            // Graph may store the description as HTML even when it was sent as plain text, so both
+            // sides are reduced to their text before comparing; otherwise a landed write reads as a
+            // mismatch purely because of markup the user never typed.
+            var actualBody = ToolFormatting.PlainText(after.Body);
+            var expectedBody = ToolFormatting.PlainText(new GraphItemBody { Content = wantedBody, ContentType = "Text" });
+            if (!string.Equals(actualBody, expectedBody, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Compares two Graph date/time pairs as absolute instants rather than as text.
+    /// </summary>
+    /// <remarks>
+    /// Falls back to a textual, seconds precision comparison when either side cannot be resolved to
+    /// an instant, so an unreadable zone degrades to the previous behaviour instead of reporting a
+    /// mismatch that was never observed.
+    /// </remarks>
+    private static bool SameMoment(GraphDateTimeTimeZone? actual, GraphDateTimeTimeZone wanted)
+    {
+        if (actual?.DateTime is not { Length: > 0 } actualWallClock)
+        {
+            return false;
+        }
+
+        if (wanted.DateTime is not { Length: > 0 } wantedWallClock)
+        {
+            return false;
+        }
+
+        if (ToolFormatting.TryToInstant(actualWallClock, actual.TimeZone, out var actualInstant) &&
+            ToolFormatting.TryToInstant(wantedWallClock, wanted.TimeZone, out var wantedInstant))
+        {
+            return actualInstant == wantedInstant;
+        }
+
+        // Seconds precision is enough: Graph drops them for some event types.
+        return System.DateTime.TryParse(actualWallClock, CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var a)
+               && System.DateTime.TryParse(wantedWallClock, CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var w)
+               && a == w;
+    }
 
     /// <summary>
     /// Rejects a missing item id before any request is sent.
@@ -1142,6 +1304,32 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     }
 
     /// <summary>
+    /// Reads an event including its body, for checks that the summary projection cannot answer.
+    /// </summary>
+    /// <remarks>
+    /// Same failure policy as <see cref="TryReadEventSummaryAsync"/>: a read that breaks must not turn a
+    /// write into an exception of its own, so the caller treats <see langword="null"/> as "not verifiable".
+    /// </remarks>
+    private async Task<GraphEvent?> TryReadEventAsync(
+        OutlookAccountSession session,
+        string eventId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await Calendar.GetEventAsync(session, eventId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Reads a message for display purposes only. A failure here must never block the operation itself.
     /// </summary>
     private async Task<GraphMessage?> TryReadMessageSummaryAsync(
@@ -1288,10 +1476,8 @@ public sealed class OutlookChatPlugin : ModChatPlugin
         {
             return $"Microsoft Graph returned a payload this mod could not read: {e.Message}";
         }
-        catch (OperationCanceledException)
-        {
-            return "The operation was cancelled.";
-        }
+        // Cancellation must reach the host as cancellation. Returning a normal string would make an
+        // aborted tool look like a successful result and could drive retry or re-prompt loops.
         catch (HttpRequestException e)
         {
             return $"Network error while contacting Microsoft Graph: {e.Message}";

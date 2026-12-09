@@ -88,7 +88,8 @@ public sealed class PermissionGate
                 return null;
 
             case PermissionLevel.AlwaysDeny:
-                throw new OutlookPermissionDeniedException(permission, summary);
+                // Never include the summary here: it names mail or event content the user refused.
+                throw new OutlookPermissionDeniedException(permission, $"account {account.Address}");
 
             case PermissionLevel.Ask:
             default:
@@ -96,8 +97,10 @@ public sealed class PermissionGate
                 var note = NormalizeNote(answer.Note);
                 if (!answer.Allowed)
                 {
+                    // The summary names the mail or event, so echoing it back would hand the model the
+                    // content the user just refused to expose. Report the permission only.
                     throw new OutlookOperationDeclinedException(
-                        $"The user declined the '{permission}' operation: {summary}",
+                        $"The user declined the '{permission}' operation.",
                         note);
                 }
 

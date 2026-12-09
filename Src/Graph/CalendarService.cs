@@ -10,7 +10,10 @@ public sealed class CalendarService(GraphClient client)
     private const string SelectFields =
         "id,subject,bodyPreview,start,end,location,organizer,attendees,isAllDay,isCancelled,isReminderOn,reminderMinutesBeforeStart,isOnlineMeeting,onlineMeetingUrl,webLink,categories,sensitivity,showAs,recurrence,seriesMasterId,type";
 
-    private const string SummaryFields = "id,subject,start,end,isAllDay";
+    // Location, reminder and attendees are part of what the approval card shows and what the 403
+    // recovery compares against, so they must be selected here too.
+    private const string SummaryFields =
+        "id,subject,start,end,isAllDay,location,isReminderOn,reminderMinutesBeforeStart,attendees";
 
     /// <summary>
     /// Reads only the fields needed to describe an event to the user, for approval prompts.
