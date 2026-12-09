@@ -226,6 +226,8 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     {
         return await RunAsync(async ct =>
         {
+            RequireId(messageId, "messageId", "outlook_list_messages");
+
             var (accountSettings, session) = Context.Resolve(account);
             await Context.EnsureAllowedAsync(
                     accountSettings,
@@ -408,6 +410,8 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 throw new OutlookToolException("Provide at least one of isRead, categories or importance.");
             }
 
+            RequireId(messageId, "messageId", "outlook_list_messages");
+
             var (accountSettings, session) = Context.Resolve(account);
 
             var patch = new GraphMessage();
@@ -469,6 +473,8 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     {
         return await RunAsync(async ct =>
         {
+            RequireId(messageId, "messageId", "outlook_list_messages");
+
             var (accountSettings, session) = Context.Resolve(account);
 
             var current = await TryReadMessageSummaryAsync(session, messageId, ct).ConfigureAwait(false);
@@ -555,6 +561,8 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     {
         return await RunAsync(async ct =>
         {
+            RequireId(eventId, "eventId", "outlook_list_events");
+
             var (accountSettings, session) = Context.Resolve(account);
             await Context.EnsureAllowedAsync(
                     accountSettings,
@@ -747,6 +755,8 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 throw new OutlookToolException("reminderMinutesBeforeStart must be between 0 and 42300.");
             }
 
+            RequireId(eventId, "eventId", "outlook_list_events");
+
             var (accountSettings, session) = Context.Resolve(account);
 
             var patch = new GraphEvent();
@@ -868,6 +878,8 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     {
         return await RunAsync(async ct =>
         {
+            RequireId(eventId, "eventId", "outlook_list_events");
+
             var (accountSettings, session) = Context.Resolve(account);
 
             var current = await TryReadEventSummaryAsync(session, eventId, ct).ConfigureAwait(false);
@@ -922,6 +934,25 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     /// and report what actually happened instead of surfacing a bare failure.
     /// </remarks>
     private static bool IsForbidden(GraphException e) => e.StatusCode == 403;
+
+    /// <summary>
+    /// Rejects a missing item id before any request is sent.
+    /// </summary>
+    /// <remarks>
+    /// Graph answers an empty id with an empty object rather than an error, which the read tools
+    /// would render as a successful result with blank fields. The model would then believe it read a
+    /// real item, so the id is validated up front instead.
+    /// </remarks>
+    private static string RequireId(string? id, string parameterName, string sourceTool)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            throw new OutlookToolException(
+                $"{parameterName} is required. Call {sourceTool} to obtain a valid id.");
+        }
+
+        return id;
+    }
 
     /// <summary>
     /// Looks up a just created event by its subject and time window.
