@@ -41,6 +41,11 @@
   <data name="Outlook_Ask_CreateEvent" xml:space="preserve"><value>Create this Outlook event?</value></data>
   <data name="Outlook_Ask_UpdateEvent" xml:space="preserve"><value>Apply this Outlook event change?</value></data>
   <data name="Outlook_Ask_DeleteEvent" xml:space="preserve"><value>Delete this Outlook event?</value></data>
+  <data name="Outlook_Ask_ListFolders" xml:space="preserve"><value>List the mail folders of this Outlook account?</value></data>
+  <data name="Outlook_Ask_ListMessages" xml:space="preserve"><value>List the mail of this Outlook account?</value></data>
+  <data name="Outlook_Ask_ReadMessage" xml:space="preserve"><value>Read the body of this Outlook message?</value></data>
+  <data name="Outlook_Ask_ListEvents" xml:space="preserve"><value>List the calendar of this Outlook account?</value></data>
+  <data name="Outlook_Ask_ReadEvent" xml:space="preserve"><value>Read the details of this Outlook event?</value></data>
   <!-- Readable summaries shown inside the approval card. -->
   <data name="Outlook_Summary_SendMail" xml:space="preserve"><value>Send mail from {0} to {1} — "{2}"</value></data>
   <data name="Outlook_Summary_CreateDraft" xml:space="preserve"><value>Create a draft in {0} to {1} — "{2}"</value></data>
@@ -53,6 +58,10 @@
   <data name="Outlook_Field_Account" xml:space="preserve"><value>Account</value></data>
   <data name="Outlook_Field_Subject" xml:space="preserve"><value>Subject</value></data>
   <data name="Outlook_Field_Time" xml:space="preserve"><value>Time</value></data>
+  <data name="Outlook_Field_From" xml:space="preserve"><value>From</value></data>
+  <data name="Outlook_Field_Search" xml:space="preserve"><value>Search</value></data>
+  <data name="Outlook_Field_Folder" xml:space="preserve"><value>Folder</value></data>
+  <data name="Outlook_Field_UnreadOnly" xml:space="preserve"><value>Unread only</value></data>
   <data name="Outlook_Field_Start" xml:space="preserve"><value>Start</value></data>
   <data name="Outlook_Field_End" xml:space="preserve"><value>End</value></data>
   <data name="Outlook_Field_Location" xml:space="preserve"><value>Location</value></data>

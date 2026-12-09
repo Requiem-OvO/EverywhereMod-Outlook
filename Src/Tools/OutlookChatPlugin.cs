@@ -134,16 +134,18 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     private async Task<string> ListFolders(
         [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
         [Description("Maximum number of folders to return (1-100).")] int top = 25,
+        [FromChatServices] IChatPluginUserInterface? userInterface = null,
         CancellationToken cancellationToken = default)
     {
         return await RunAsync(async ct =>
         {
             var (accountSettings, session) = Context.Resolve(account);
+            var summary = Detail(Field(LocaleKey.Outlook_Field_Account, accountSettings.Address));
             await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.MailRead,
-                    $"List mail folders of {accountSettings.Address}",
-                    _ => Task.FromResult(PermissionAnswer.Approved),
+                    summary,
+                    ct2 => AskAsync(userInterface, ct2, LocaleKey.Outlook_Ask_ListFolders.I18N(), summary),
                     ct)
                 .ConfigureAwait(false);
 
@@ -172,16 +174,22 @@ public sealed class OutlookChatPlugin : ModChatPlugin
         [Description("Full-text search keywords, for example a sender name or subject fragment.")] string? search = null,
         [Description("When true, only unread messages are returned.")] bool unreadOnly = false,
         [Description("Maximum number of messages to return (1-50).")] int top = 20,
+        [FromChatServices] IChatPluginUserInterface? userInterface = null,
         CancellationToken cancellationToken = default)
     {
         return await RunAsync(async ct =>
         {
             var (accountSettings, session) = Context.Resolve(account);
+            var summary = Detail(
+                Field(LocaleKey.Outlook_Field_Account, accountSettings.Address),
+                Field(LocaleKey.Outlook_Field_Search, search),
+                Field(LocaleKey.Outlook_Field_Folder, folderId is { Length: > 0 } ? Shorten(folderId) : null),
+                unreadOnly ? LocaleKey.Outlook_Field_UnreadOnly.I18N() : null);
             await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.MailRead,
-                    $"Read mail of {accountSettings.Address}",
-                    _ => Task.FromResult(PermissionAnswer.Approved),
+                    summary,
+                    ct2 => AskAsync(userInterface, ct2, LocaleKey.Outlook_Ask_ListMessages.I18N(), summary),
                     ct)
                 .ConfigureAwait(false);
 
@@ -222,6 +230,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
         [Description("The message id returned by outlook_list_messages.")] string messageId,
         [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
         [Description("Maximum number of body characters to return (1-20000).")] int maxBodyChars = 4000,
+        [FromChatServices] IChatPluginUserInterface? userInterface = null,
         CancellationToken cancellationToken = default)
     {
         return await RunAsync(async ct =>
@@ -229,11 +238,18 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             RequireId(messageId, "messageId", "outlook_list_messages");
 
             var (accountSettings, session) = Context.Resolve(account);
+            Context.Gate.EnsureNotDenied(accountSettings, OutlookPermission.MailRead);
+            // The card must name the message the user is about to expose, so read its summary first.
+            var preview = await TryReadMessageSummaryAsync(session, messageId, ct).ConfigureAwait(false);
+            var summary = Detail(
+                Field(LocaleKey.Outlook_Field_Account, accountSettings.Address),
+                Field(LocaleKey.Outlook_Field_Subject, preview?.Subject is { Length: > 0 } s ? ToolFormatting.Clip(s, 80) : null),
+                Field(LocaleKey.Outlook_Field_From, ToolFormatting.Party(preview?.From)));
             await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.MailRead,
-                    $"Read message {messageId} of {accountSettings.Address}",
-                    _ => Task.FromResult(PermissionAnswer.Approved),
+                    summary,
+                    ct2 => AskAsync(userInterface, ct2, LocaleKey.Outlook_Ask_ReadMessage.I18N(), summary),
                     ct)
                 .ConfigureAwait(false);
 
@@ -445,6 +461,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 changes.Add(string.Format(LocaleKey.Outlook_Change_Importance.I18N(), normalized));
             }
 
+            Context.Gate.EnsureNotDenied(accountSettings, OutlookPermission.MailWrite);
             var current = await TryReadMessageSummaryAsync(session, messageId, ct).ConfigureAwait(false);
             var summary = string.Format(
                 LocaleKey.Outlook_Summary_UpdateMessage.I18N(),
@@ -477,6 +494,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
 
             var (accountSettings, session) = Context.Resolve(account);
 
+            Context.Gate.EnsureNotDenied(accountSettings, OutlookPermission.MailDelete);
             var current = await TryReadMessageSummaryAsync(session, messageId, ct).ConfigureAwait(false);
             var summary = string.Format(
                 LocaleKey.Outlook_Summary_DeleteMessage.I18N(),
@@ -509,6 +527,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
         [Description("Window start as an ISO 8601 timestamp, for example 2026-12-07T00:00:00Z.")] string? start = null,
         [Description("Window end as an ISO 8601 timestamp.")] string? end = null,
         [Description("Maximum number of events to return (1-100).")] int top = 50,
+        [FromChatServices] IChatPluginUserInterface? userInterface = null,
         CancellationToken cancellationToken = default)
     {
         return await RunAsync(async ct =>
@@ -522,11 +541,15 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 throw new OutlookToolException("end must be later than start.");
             }
 
+            var summary = Detail(
+                Field(LocaleKey.Outlook_Field_Account, accountSettings.Address),
+                Field(LocaleKey.Outlook_Field_Time, $"{ToolFormatting.RenderLocal(from)} → {ToolFormatting.RenderLocal(to)}"));
+            Context.Gate.EnsureNotDenied(accountSettings, OutlookPermission.CalendarRead);
             await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.CalendarRead,
-                    $"Read the calendar of {accountSettings.Address}",
-                    _ => Task.FromResult(PermissionAnswer.Approved),
+                    summary,
+                    ct2 => AskAsync(userInterface, ct2, LocaleKey.Outlook_Ask_ListEvents.I18N(), summary),
                     ct)
                 .ConfigureAwait(false);
 
@@ -557,6 +580,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     private async Task<string> ReadEvent(
         [Description("The event id returned by outlook_list_events.")] string eventId,
         [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
+        [FromChatServices] IChatPluginUserInterface? userInterface = null,
         CancellationToken cancellationToken = default)
     {
         return await RunAsync(async ct =>
@@ -564,11 +588,18 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             RequireId(eventId, "eventId", "outlook_list_events");
 
             var (accountSettings, session) = Context.Resolve(account);
+            Context.Gate.EnsureNotDenied(accountSettings, OutlookPermission.CalendarRead);
+            // The card must name the event the user is about to expose, so read its summary first.
+            var preview = await TryReadEventSummaryAsync(session, eventId, ct).ConfigureAwait(false);
+            var summary = Detail(
+                Field(LocaleKey.Outlook_Field_Account, accountSettings.Address),
+                Field(LocaleKey.Outlook_Field_Subject, preview?.Subject is { Length: > 0 } s ? ToolFormatting.Clip(s, 80) : null),
+                Field(LocaleKey.Outlook_Field_Time, FormatTimeRange(preview?.Start, preview?.End)));
             await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.CalendarRead,
-                    $"Read event {eventId} of {accountSettings.Address}",
-                    _ => Task.FromResult(PermissionAnswer.Approved),
+                    summary,
+                    ct2 => AskAsync(userInterface, ct2, LocaleKey.Outlook_Ask_ReadEvent.I18N(), summary),
                     ct)
                 .ConfigureAwait(false);
 
@@ -832,6 +863,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     : LocaleKey.Outlook_Change_ReminderOffValue.I18N()));
             }
 
+            Context.Gate.EnsureNotDenied(accountSettings, OutlookPermission.CalendarWrite);
             var current = await TryReadEventSummaryAsync(session, eventId, ct).ConfigureAwait(false);
             var summary = Detail(
                 Field(LocaleKey.Outlook_Field_Account, accountSettings.Address),
@@ -882,6 +914,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
 
             var (accountSettings, session) = Context.Resolve(account);
 
+            Context.Gate.EnsureNotDenied(accountSettings, OutlookPermission.CalendarWrite);
             var current = await TryReadEventSummaryAsync(session, eventId, ct).ConfigureAwait(false);
             var summary = Detail(
                 Field(LocaleKey.Outlook_Field_Account, accountSettings.Address),

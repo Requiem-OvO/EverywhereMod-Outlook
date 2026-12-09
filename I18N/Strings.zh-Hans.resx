@@ -41,6 +41,11 @@
   <data name="Outlook_Ask_CreateEvent" xml:space="preserve"><value>创建这个 Outlook 日程？</value></data>
   <data name="Outlook_Ask_UpdateEvent" xml:space="preserve"><value>应用这项 Outlook 日程修改？</value></data>
   <data name="Outlook_Ask_DeleteEvent" xml:space="preserve"><value>删除这个 Outlook 日程？</value></data>
+  <data name="Outlook_Ask_ListFolders" xml:space="preserve"><value>列出该 Outlook 账户的邮件文件夹？</value></data>
+  <data name="Outlook_Ask_ListMessages" xml:space="preserve"><value>列出该 Outlook 账户的邮件？</value></data>
+  <data name="Outlook_Ask_ReadMessage" xml:space="preserve"><value>读取这封 Outlook 邮件的正文？</value></data>
+  <data name="Outlook_Ask_ListEvents" xml:space="preserve"><value>列出该 Outlook 账户的日程？</value></data>
+  <data name="Outlook_Ask_ReadEvent" xml:space="preserve"><value>读取这个 Outlook 日程的详情？</value></data>
   <!-- 权限确认卡片中显示的可读摘要。 -->
   <data name="Outlook_Summary_SendMail" xml:space="preserve"><value>从 {0} 发送邮件至 {1} —「{2}」</value></data>
   <data name="Outlook_Summary_CreateDraft" xml:space="preserve"><value>在 {0} 中创建草稿，收件人 {1} —「{2}」</value></data>
@@ -53,6 +58,10 @@
   <data name="Outlook_Field_Account" xml:space="preserve"><value>账户</value></data>
   <data name="Outlook_Field_Subject" xml:space="preserve"><value>日程名称</value></data>
   <data name="Outlook_Field_Time" xml:space="preserve"><value>时间</value></data>
+  <data name="Outlook_Field_From" xml:space="preserve"><value>发件人</value></data>
+  <data name="Outlook_Field_Search" xml:space="preserve"><value>搜索</value></data>
+  <data name="Outlook_Field_Folder" xml:space="preserve"><value>文件夹</value></data>
+  <data name="Outlook_Field_UnreadOnly" xml:space="preserve"><value>仅未读</value></data>
   <data name="Outlook_Field_Start" xml:space="preserve"><value>开始</value></data>
   <data name="Outlook_Field_End" xml:space="preserve"><value>结束</value></data>
   <data name="Outlook_Field_Location" xml:space="preserve"><value>地点</value></data>

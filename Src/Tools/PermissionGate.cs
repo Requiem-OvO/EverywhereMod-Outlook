@@ -57,6 +57,24 @@ public sealed class PermissionGate
     /// policy did not prompt or the user left the box empty. Tools append it to their result so the
     /// model sees what the user wrote.
     /// </returns>
+    /// <summary>
+    /// Refuses a permission that is set to <see cref="PermissionLevel.AlwaysDeny"/> before the caller
+    /// fetches anything to describe the operation.
+    /// </summary>
+    /// <remarks>
+    /// Several tools read a message or event summary so the approval card can name the item. That read
+    /// must not happen when the user denied the permission outright, otherwise the refusal message
+    /// would hand the subject and sender to the model even though the user refused to expose them.
+    /// Call this before any such read; <see cref="EnsureAllowedAsync"/> still performs the full check.
+    /// </remarks>
+    public void EnsureNotDenied(OutlookAccountSettings account, OutlookPermission permission)
+    {
+        if (account.GetLevel(permission) == PermissionLevel.AlwaysDeny)
+        {
+            throw new OutlookPermissionDeniedException(permission, $"account {account.Address}");
+        }
+    }
+
     public async Task<string?> EnsureAllowedAsync(
         OutlookAccountSettings account,
         OutlookPermission permission,
