@@ -181,6 +181,20 @@ public sealed class GraphPageResult<T>
 
     /// <summary>Whether more items exist beyond <see cref="Items"/>.</summary>
     public bool HasMore { get; init; }
+
+    /// <summary>
+    /// The offset that was actually applied to <see cref="Items"/>. A caller that asked for more than the
+    /// service allows gets a smaller value here than the one it passed in, so every decision about the
+    /// returned window must read this rather than the requested offset.
+    /// </summary>
+    public int AppliedOffset { get; init; }
+
+    /// <summary>
+    /// Whether <see cref="Items"/> filled the requested page size, which means the next window starts right
+    /// after it. A short window means paging ended before the page size was reached, so the items beyond it
+    /// are read by widening the same window instead of by moving past it.
+    /// </summary>
+    public bool IsWindowFull { get; init; }
 }
 
 public sealed class GraphErrorDetail

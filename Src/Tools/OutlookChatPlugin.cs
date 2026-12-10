@@ -178,13 +178,14 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     }
 
     [ChatFunction("outlook_list_messages")]
-    [Description("Lists Outlook messages, newest first. Supports a full-text search and an unread-only filter. Returns message ids for outlook_read_message and outlook_update_message. Search and unreadOnly cannot be combined; search wins and results are ordered by relevance rather than by date.")]
+    [Description("Lists Outlook messages, newest first. Supports a full-text search and an unread-only filter. Returns message ids for outlook_read_message and outlook_update_message. Search and unreadOnly cannot be combined; search wins and results are ordered by relevance rather than by date. Use skip with top to read a later window of the mailbox: skip=100 with top=50 reads messages 101 to 150. skip is counted from the newest message by paging through the mailbox, so it is an offset rather than a stable cursor and can shift when mail arrives; it has no effect when search is used.")]
     private async Task<string> ListMessages(
         [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
         [Description("Mail folder id from outlook_list_folders. Omit to search the whole mailbox.")] string? folderId = null,
         [Description("Full-text search keywords, for example a sender name or subject fragment.")] string? search = null,
         [Description("When true, only unread messages are returned.")] bool unreadOnly = false,
-        [Description("Maximum number of messages to return (1-50).")] int top = 20,
+        [Description("Maximum number of messages to return (1-200).")] int top = 20,
+        [Description("Number of messages to skip before collecting results (0-800). Ignored when search is used, because Microsoft Graph search returns at most 250 relevance-ranked messages and cannot be skipped. Skipping is done by paging from the newest message, so the offset is best-effort rather than a stable cursor.")] int skip = 0,
         [FromChatServices] IChatPluginUserInterface? userInterface = null,
         CancellationToken cancellationToken = default)
     {
@@ -195,7 +196,10 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 Field(LocaleKey.Outlook_Field_Account, accountSettings.Address),
                 Field(LocaleKey.Outlook_Field_Search, search),
                 Field(LocaleKey.Outlook_Field_Folder, folderId is { Length: > 0 } ? Shorten(folderId) : null),
-                unreadOnly ? LocaleKey.Outlook_Field_UnreadOnly.I18N() : null);
+                unreadOnly ? LocaleKey.Outlook_Field_UnreadOnly.I18N() : null,
+                // The offset only means something to the user when it is non-zero, and Field sanitizes the
+                // value like every other card line, so the card never shows a skip row of 0.
+                Field(LocaleKey.Outlook_Field_Skip, skip > 0 ? skip.ToString(CultureInfo.InvariantCulture) : null));
             await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.MailRead,
@@ -204,21 +208,34 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     ct)
                 .ConfigureAwait(false);
 
-            var page = await Mail.ListMessagesPagedAsync(session, folderId, search, unreadOnly, top, ct).ConfigureAwait(false);
+            var page = await Mail.ListMessagesPagedAsync(session, folderId, search, unreadOnly, skip, top, ct).ConfigureAwait(false);
             var messages = page.Items;
+            var hasSearch = !string.IsNullOrWhiteSpace(search);
+            // Read from the result rather than from the argument: a skip beyond the supported range was clamped
+            // while collecting, and a search dropped it entirely, so the raw value would describe a window that
+            // was never returned.
+            var offsetApplied = page.AppliedOffset > 0;
             if (messages.Count == 0)
             {
-                return "No message matched.";
+                return offsetApplied
+                    ? LocaleKey.Outlook_Result_SkipBeyondEnd.I18N()
+                    : "No message matched.";
             }
 
             var builder = new StringBuilder();
             builder.AppendLine($"{messages.Count} message(s) in {accountSettings.Address}:");
-            if (!string.IsNullOrWhiteSpace(search))
+            if (hasSearch)
             {
                 builder.AppendLine(
                     unreadOnly
                         ? "(ordered by relevance; unreadOnly was ignored because Microsoft Graph cannot combine $search with $filter)"
                         : "(ordered by relevance)");
+            }
+
+            // The offset was dropped while collecting, so the model must not believe it read a later window.
+            if (hasSearch && skip > 0)
+            {
+                builder.AppendLine(LocaleKey.Outlook_Result_SkipIgnoredWithSearch.I18N());
             }
 
             foreach (var message in messages)
@@ -234,7 +251,12 @@ public sealed class OutlookChatPlugin : ModChatPlugin
 
             if (page.HasMore)
             {
-                builder.AppendLine(LocaleKey.Outlook_Result_HasMore.I18N());
+                // Raising top only widens this window; the next window is reached by raising skip. Only a
+                // window that top filled is followed by the next window, so a short window still needs top.
+                builder.AppendLine(
+                    offsetApplied && page.IsWindowFull
+                        ? LocaleKey.Outlook_Result_HasMoreAfterSkip.I18N()
+                        : LocaleKey.Outlook_Result_HasMore.I18N());
             }
 
             return builder.ToString().TrimEnd();

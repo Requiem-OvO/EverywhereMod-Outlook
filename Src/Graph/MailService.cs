@@ -81,30 +81,25 @@ public sealed class MailService(GraphClient client)
     }
 
     /// <summary>
-    /// Lists messages of a folder (or the whole mailbox when <paramref name="folderId"/> is <see langword="null"/>).
-    /// </summary>
-    public async Task<IReadOnlyList<GraphMessage>> ListMessagesAsync(
-        OutlookAccountSession session,
-        string? folderId,
-        string? search,
-        bool unreadOnly,
-        int top,
-        CancellationToken cancellationToken)
-    {
-        var page = await ListMessagesPagedAsync(session, folderId, search, unreadOnly, top, cancellationToken).ConfigureAwait(false);
-        return page.Items;
-    }
-
-    /// <summary>
     /// Lists messages of a folder (or the whole mailbox when <paramref name="folderId"/> is <see langword="null"/>),
-    /// following <c>@odata.nextLink</c> until <paramref name="top"/> items are collected or no link remains.
-    /// <see cref="GraphPageResult{T}.HasMore"/> signals that paging stopped at a cap while more items exist.
+    /// following <c>@odata.nextLink</c> from the newest message until <paramref name="skip"/> +
+    /// <paramref name="top"/> items are collected or no link remains, and returns the window that starts at
+    /// <paramref name="skip"/>. <see cref="GraphPageResult{T}.HasMore"/> signals that items exist beyond the
+    /// returned window.
     /// </summary>
+    /// <remarks>
+    /// The offset is applied after collection instead of being sent to Graph. Microsoft documents <c>$skip</c>
+    /// as the position counter of the mailbox that it maintains itself and that callers must not set, so a
+    /// hand-written <c>$skip</c> is answered from a position Graph tracked on its own and silently returns the
+    /// wrong window. A <c>$search</c> request cannot carry <c>$skip</c> at all, which is why a search drops the
+    /// offset entirely.
+    /// </remarks>
     public async Task<GraphPageResult<GraphMessage>> ListMessagesPagedAsync(
         OutlookAccountSession session,
         string? folderId,
         string? search,
         bool unreadOnly,
+        int skip,
         int top,
         CancellationToken cancellationToken)
     {
@@ -112,12 +107,23 @@ public sealed class MailService(GraphClient client)
             ? "/me/messages"
             : $"/me/mailFolders/{Uri.EscapeDataString(folderId)}/messages";
 
-        var limit = Clamp(top, 1, 50);
-        var query = new StringBuilder();
-        query.Append("?$top=").Append(limit);
-        query.Append("&$select=").Append(SelectFields);
-
         var hasSearch = !string.IsNullOrWhiteSpace(search);
+
+        // A search returns at most 250 relevance-ranked messages and cannot be skipped, so any offset would
+        // answer with an empty page past that point. It is dropped here for the same reason unreadOnly is,
+        // and the tool tells the caller why it had no effect.
+        var offset = hasSearch ? 0 : Clamp(skip, 0, 800);
+        var pageSize = Clamp(top, 1, 200);
+        // The returned window is cut out of this many collected items. Graph stops paging a mailbox listing
+        // at 1000 items, so asking for more than that cannot produce them.
+        var wanted = Math.Min(offset + pageSize, 1000);
+        // A single request asks for at most 100 items even when more are needed: a larger $top makes the
+        // message endpoint exceed its gateway timeout instead of answering at all.
+        var requestTop = Math.Min(wanted, 100);
+
+        var query = new StringBuilder();
+        query.Append("?$top=").Append(requestTop);
+        query.Append("&$select=").Append(SelectFields);
 
         // Graph rejects $search combined with either $orderby or $filter, so a search drops both.
         // $search already returns its matches ordered by relevance.
@@ -158,7 +164,7 @@ public sealed class MailService(GraphClient client)
                 .ConfigureAwait(false);
             if (page.Value is { Count: > 0 } values)
             {
-                var take = limit - items.Count;
+                var take = wanted - items.Count;
                 // Dropping items that are already in this page means the caller is not seeing everything,
                 // even when no further page exists.
                 if (values.Count > take)
@@ -169,16 +175,29 @@ public sealed class MailService(GraphClient client)
                 items.AddRange(values.Take(take));
             }
             nextLink = page.OdataNextLink;
-            if (string.IsNullOrWhiteSpace(nextLink) || items.Count >= limit)
+            if (string.IsNullOrWhiteSpace(nextLink) || items.Count >= wanted)
             {
                 break;
             }
             path = nextLink;
         }
 
-        // A link that was never followed, or items dropped from a page, both mean the result is not exhaustive.
+        // Both collection sources prove that items exist after the returned window: items dropped from a
+        // page, or a link that was still unread when the loop stopped. Reporting "more" from the collection
+        // total alone would claim a following page whenever skip itself consumed items.
         var hasMore = truncated || !string.IsNullOrWhiteSpace(nextLink);
-        return new GraphPageResult<GraphMessage> { Items = items, HasMore = hasMore };
+        // Collecting more than the caller asked for is the price of the client side offset, so the window is
+        // cut only now: skip past a mailbox shorter than the offset yields an empty page rather than an error.
+        var window = items.Skip(offset).Take(pageSize).ToList();
+        return new GraphPageResult<GraphMessage>
+        {
+            Items = window,
+            HasMore = hasMore,
+            // Reported so the tool describes the window it really returned: a skip beyond the supported range
+            // was clamped above, and only a window that pageSize filled is followed by the next one.
+            AppliedOffset = offset,
+            IsWindowFull = window.Count >= pageSize
+        };
     }
 
     /// <summary>

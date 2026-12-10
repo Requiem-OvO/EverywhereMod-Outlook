@@ -63,6 +63,7 @@
   <data name="Outlook_Field_Search" xml:space="preserve"><value>Search</value></data>
   <data name="Outlook_Field_Folder" xml:space="preserve"><value>Folder</value></data>
   <data name="Outlook_Field_UnreadOnly" xml:space="preserve"><value>Unread only</value></data>
+  <data name="Outlook_Field_Skip" xml:space="preserve"><value>Skip</value></data>
   <data name="Outlook_Field_Start" xml:space="preserve"><value>Start</value></data>
   <data name="Outlook_Field_End" xml:space="preserve"><value>End</value></data>
   <data name="Outlook_Field_Location" xml:space="preserve"><value>Location</value></data>
@@ -84,6 +85,12 @@
   <data name="Outlook_Preview_Body" xml:space="preserve"><value>--- Body ---</value></data>
   <!-- Appended to a list result that was truncated by a paging cap. -->
   <data name="Outlook_Result_HasMore" xml:space="preserve"><value>More results exist; raise top or narrow the query to see them.</value></data>
+  <!-- Appended instead of Outlook_Result_HasMore when an offset was applied, where raising skip is what reads on. -->
+  <data name="Outlook_Result_HasMoreAfterSkip" xml:space="preserve"><value>More results exist after this window; raise skip to read the next window.</value></data>
+  <!-- Appended when skip had no effect because the call is a search. -->
+  <data name="Outlook_Result_SkipIgnoredWithSearch" xml:space="preserve"><value>skip was ignored because Microsoft Graph search returns at most 250 relevance-ranked messages and cannot be skipped</value></data>
+  <!-- Returned instead of an empty result when nothing exists at the offset. Deliberately does not claim the mailbox is short, because a filter narrows the set that ends here. -->
+  <data name="Outlook_Result_SkipBeyondEnd" xml:space="preserve"><value>No message at this offset. Lower skip or omit it to read from the newest message; with a filter such as unreadOnly it is the filtered set, not the whole mailbox, that ends here.</value></data>
   <!-- Field changes listed inside the approval card. -->
   <data name="Outlook_Change_MarkRead" xml:space="preserve"><value>mark as read</value></data>
   <data name="Outlook_Change_MarkUnread" xml:space="preserve"><value>mark as unread</value></data>

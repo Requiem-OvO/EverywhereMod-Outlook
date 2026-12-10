@@ -63,6 +63,7 @@
   <data name="Outlook_Field_Search" xml:space="preserve"><value>搜索</value></data>
   <data name="Outlook_Field_Folder" xml:space="preserve"><value>文件夹</value></data>
   <data name="Outlook_Field_UnreadOnly" xml:space="preserve"><value>仅未读</value></data>
+  <data name="Outlook_Field_Skip" xml:space="preserve"><value>跳过</value></data>
   <data name="Outlook_Field_Start" xml:space="preserve"><value>开始</value></data>
   <data name="Outlook_Field_End" xml:space="preserve"><value>结束</value></data>
   <data name="Outlook_Field_Location" xml:space="preserve"><value>地点</value></data>
@@ -84,6 +85,12 @@
   <data name="Outlook_Preview_Body" xml:space="preserve"><value>--- 正文 ---</value></data>
   <!-- Appended to a list result that was truncated by a paging cap. -->
   <data name="Outlook_Result_HasMore" xml:space="preserve"><value>还有更多结果；调大 top 或缩小查询范围即可看到。</value></data>
+  <!-- 应用了偏移时替代 Outlook_Result_HasMore，此时应调大 skip 继续读取。 -->
+  <data name="Outlook_Result_HasMoreAfterSkip" xml:space="preserve"><value>此窗口之后还有更多结果；调大 skip 可读取下一个窗口。</value></data>
+  <!-- 当 skip 因本次调用是搜索而失效时追加。 -->
+  <data name="Outlook_Result_SkipIgnoredWithSearch" xml:space="preserve"><value>已忽略 skip：Microsoft Graph 搜索最多返回 250 条按相关性排序的邮件，且不支持跳过</value></data>
+  <!-- 该偏移处没有邮件时返回，替代空结果。刻意不断言整个邮箱很短，因为过滤器会收窄在此处结束的结果集。 -->
+  <data name="Outlook_Result_SkipBeyondEnd" xml:space="preserve"><value>该偏移处没有邮件。可调小 skip 或省略它以从最新邮件开始读取；若使用了 unreadOnly 等过滤条件，到这里结束的是过滤后的结果，而非整个邮箱。</value></data>
   <!-- 权限确认卡片中列出的字段变更。 -->
   <data name="Outlook_Change_MarkRead" xml:space="preserve"><value>标记为已读</value></data>
   <data name="Outlook_Change_MarkUnread" xml:space="preserve"><value>标记为未读</value></data>
