@@ -110,6 +110,9 @@ public sealed class PermissionGate
 
     /// <summary>
     /// Trims the user's note and caps its length so a single approval cannot flood the model context.
+    /// CR/LF and other control characters are flattened to spaces because the note is appended to a
+    /// tool result on its own line ("User's supplementary note: …"), where a newline would forge an
+    /// extra result line the user never intended as a separate instruction.
     /// </summary>
     private static string? NormalizeNote(string? note)
     {
@@ -118,7 +121,7 @@ public sealed class PermissionGate
             return null;
         }
 
-        var trimmed = note.Trim();
+        var trimmed = ToolFormatting.Sanitize(note.Trim());
         return trimmed.Length <= 500 ? trimmed : trimmed[..500] + "…";
     }
 }

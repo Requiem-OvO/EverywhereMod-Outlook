@@ -150,19 +150,37 @@ public sealed class GraphEvent
 public sealed class GraphMessagePage
 {
     public List<GraphMessage>? Value { get; set; }
+    [JsonPropertyName("@odata.nextLink")]
     public string? OdataNextLink { get; set; }
 }
 
 public sealed class GraphFolderPage
 {
     public List<GraphMailFolder>? Value { get; set; }
+    [JsonPropertyName("@odata.nextLink")]
     public string? OdataNextLink { get; set; }
 }
 
 public sealed class GraphEventPage
 {
     public List<GraphEvent>? Value { get; set; }
+    [JsonPropertyName("@odata.nextLink")]
     public string? OdataNextLink { get; set; }
+}
+
+/// <summary>
+/// Accumulated list result after following <c>@odata.nextLink</c> pages. <see cref="HasMore"/> tells the
+/// caller that paging stopped at a cap (item count or page count) while further pages remained, so a
+/// plain item count must not be presented as the complete result.
+/// </summary>
+/// <typeparam name="T">The item type of the list.</typeparam>
+public sealed class GraphPageResult<T>
+{
+    /// <summary>The items collected from every fetched page, never more than the requested <c>top</c>.</summary>
+    public IReadOnlyList<T> Items { get; init; } = [];
+
+    /// <summary>Whether more items exist beyond <see cref="Items"/>.</summary>
+    public bool HasMore { get; init; }
 }
 
 public sealed class GraphErrorDetail

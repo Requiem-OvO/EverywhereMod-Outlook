@@ -37,7 +37,7 @@ public sealed class OutlookAuthService(HttpClient httpClient)
 
         await openBrowserAsync(authorizationUrl, cancellationToken).ConfigureAwait(false);
 
-        var authorization = await listener.WaitForAuthorizationAsync(cancellationToken).ConfigureAwait(false);
+        var authorization = await listener.WaitForAuthorizationAsync(state, cancellationToken).ConfigureAwait(false);
         if (!string.Equals(authorization.State, state, StringComparison.Ordinal))
         {
             throw new OutlookAuthenticationException("The sign-in response state did not match the request. The flow was aborted.");
@@ -96,8 +96,26 @@ public sealed class OutlookAuthService(HttpClient httpClient)
         CancellationToken cancellationToken)
     {
         using var content = new FormUrlEncodedContent(form);
-        using var response = await httpClient.PostAsync(OutlookAuthOptions.TokenEndpoint, content, cancellationToken).ConfigureAwait(false);
+        // Transport and read failures are wrapped like the profile path: the settings page only
+        // displays OutlookAuthenticationException and swallows everything else silently. A timeout
+        // surfaces as TaskCanceledException (the shared HttpClient has a 100 second timeout), so it
+        // needs the same treatment as HttpRequestException. Cancellation requested by the caller is
+        // propagated untouched.
+        HttpResponseMessage response;
+        try
+        {
+            response = await httpClient.PostAsync(OutlookAuthOptions.TokenEndpoint, content, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new OutlookAuthenticationException("Microsoft Graph could not be reached while exchanging the sign-in code for a token.", e);
+        }
 
+        using (response)
+        {
+          try
+          {
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         TokenEndpointResponse? payload;
         try
@@ -134,6 +152,17 @@ public sealed class OutlookAuthService(HttpClient httpClient)
             Scope = payload.Scope ?? previous?.Scope,
             TenantId = payload.TenantId ?? previous?.TenantId
         };
+          }
+          catch (OutlookAuthenticationException)
+          {
+              throw;
+          }
+          catch (Exception e) when (e is IOException or TaskCanceledException or HttpRequestException)
+          {
+              cancellationToken.ThrowIfCancellationRequested();
+              throw new OutlookAuthenticationException("Microsoft Graph could not be reached while exchanging the sign-in code for a token.", e);
+          }
+        }
     }
 
     private async Task<GraphUser> FetchProfileAsync(string accessToken, CancellationToken cancellationToken)
@@ -142,16 +171,51 @@ public sealed class OutlookAuthService(HttpClient httpClient)
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-        using var response = await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-
-        if (!response.IsSuccessStatusCode)
+        // The whole network and IO path is wrapped. The shared HttpClient has a 100 second timeout,
+        // which surfaces as TaskCanceledException (inner TimeoutException) rather than
+        // HttpRequestException, and the stream and deserialize calls below can fail with IOException.
+        // None of these is an OutlookAuthenticationException, and the settings page swallows everything
+        // else silently, so a timeout during sign-in looked like nothing happened. Cancellation
+        // requested by the caller is propagated untouched.
+        try
         {
-            throw new OutlookAuthenticationException($"Microsoft Graph rejected the profile request (HTTP {(int)response.StatusCode}).");
+        HttpResponseMessage response;
+        try
+        {
+            response = await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new OutlookAuthenticationException("Microsoft Graph could not be reached while reading the account profile.", e);
         }
 
-        return await JsonSerializer.DeserializeAsync(stream, GraphJsonContext.Default.GraphUser, cancellationToken).ConfigureAwait(false)
-               ?? throw new OutlookAuthenticationException("Microsoft Graph returned an empty profile.");
+        using (response)
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new OutlookAuthenticationException($"Microsoft Graph rejected the profile request (HTTP {(int)response.StatusCode}).");
+            }
+
+            return await JsonSerializer.DeserializeAsync(stream, GraphJsonContext.Default.GraphUser, cancellationToken).ConfigureAwait(false)
+                   ?? throw new OutlookAuthenticationException("Microsoft Graph returned an empty profile.");
+        }
+        }
+        catch (OutlookAuthenticationException)
+        {
+            throw;
+        }
+        catch (Exception e) when (e is JsonException)
+        {
+            throw new OutlookAuthenticationException("Microsoft Graph returned an unreadable account profile.", e);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new OutlookAuthenticationException("Microsoft Graph could not be reached while reading the account profile.", e);
+        }
     }
 }
 
@@ -163,7 +227,14 @@ public sealed record ConnectedAccount(TokenBundle Tokens, GraphUser Profile)
     /// <summary>
     /// Stable account identifier.
     /// </summary>
-    public string Id => Profile.Id ?? throw new OutlookAuthenticationException("Microsoft Graph did not return a user id.");
+    /// <remarks>
+    /// An empty id is rejected as well as a missing one: the id keys the secret store entry and the
+    /// session dictionary, so an empty string would collapse every such account onto the same key and
+    /// overwrite the tokens of the others.
+    /// </remarks>
+    public string Id => string.IsNullOrWhiteSpace(Profile.Id)
+        ? throw new OutlookAuthenticationException("Microsoft Graph did not return a user id.")
+        : Profile.Id;
 
     /// <summary>
     /// Primary address of the account.
@@ -182,6 +253,12 @@ internal sealed class TokenEndpointResponse
     public string? RefreshToken { get; set; }
     public int ExpiresIn { get; set; }
     public string? Scope { get; set; }
+    /// <summary>
+    /// The tenant the token belongs to. The identity platform reports it as <c>tid</c>; relying on the
+    /// snake case naming policy mapped this to <c>tenant_id</c>, a field the response never contains, so
+    /// the value was silently always null.
+    /// </summary>
+    [JsonPropertyName("tid")]
     public string? TenantId { get; set; }
     public string? Error { get; set; }
     public string? ErrorDescription { get; set; }

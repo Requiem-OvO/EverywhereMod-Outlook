@@ -110,16 +110,21 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     private Task<string> ListAccounts(CancellationToken cancellationToken = default)
     {
         var settings = Context.Manager.Settings;
-        if (settings.Accounts.Count == 0)
+        // Snapshot under the settings lock first: enumerating the live collection from here would
+        // throw InvalidOperationException if Connect/Disconnect mutates it concurrently.
+        var accounts = settings.SnapshotAccounts();
+        if (accounts.Count == 0)
         {
             return Task.FromResult("No Outlook account is connected. Ask the user to connect one in the Outlook mod settings.");
         }
 
         var builder = new StringBuilder();
-        builder.AppendLine($"Connected Outlook accounts ({settings.Accounts.Count}):");
-        foreach (var account in settings.Accounts)
+        builder.AppendLine($"Connected Outlook accounts ({accounts.Count}):");
+        // Read the default once so every line is judged against the same value as the snapshot.
+        var defaultAccountId = settings.DefaultAccountId;
+        foreach (var account in accounts)
         {
-            var isDefault = string.Equals(account.Id, settings.DefaultAccountId, StringComparison.OrdinalIgnoreCase);
+            var isDefault = string.Equals(account.Id, defaultAccountId, StringComparison.OrdinalIgnoreCase);
             var connected = Context.Manager.TryGetSession(account.Id) is not null;
             builder.AppendLine($"- {account.Address}{(isDefault ? " (default)" : string.Empty)}{(connected ? string.Empty : " [token missing, reconnect required]")}");
         }
@@ -149,7 +154,8 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     ct)
                 .ConfigureAwait(false);
 
-            var folders = await Mail.ListFoldersAsync(session, top, ct).ConfigureAwait(false);
+            var page = await Mail.ListFoldersPagedAsync(session, top, ct).ConfigureAwait(false);
+            var folders = page.Items;
             if (folders.Count == 0)
             {
                 return "This mailbox has no mail folders.";
@@ -160,6 +166,11 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             foreach (var folder in folders)
             {
                 builder.AppendLine($"- id={folder.Id} | {folder.DisplayName} | total={folder.TotalItemCount ?? 0} | unread={folder.UnreadItemCount ?? 0}");
+            }
+
+            if (page.HasMore)
+            {
+                builder.AppendLine(LocaleKey.Outlook_Result_HasMore.I18N());
             }
 
             return builder.ToString().TrimEnd();
@@ -193,7 +204,8 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     ct)
                 .ConfigureAwait(false);
 
-            var messages = await Mail.ListMessagesAsync(session, folderId, search, unreadOnly, top, ct).ConfigureAwait(false);
+            var page = await Mail.ListMessagesPagedAsync(session, folderId, search, unreadOnly, top, ct).ConfigureAwait(false);
+            var messages = page.Items;
             if (messages.Count == 0)
             {
                 return "No message matched.";
@@ -218,6 +230,11 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     $"subject={ToolFormatting.Clip(message.Subject, 120)}" +
                     (message.Importance is "high" or "low" ? $" | importance={message.Importance}" : string.Empty) +
                     (message.Categories is { Count: > 0 } ? $" | categories={string.Join(", ", message.Categories)}" : string.Empty));
+            }
+
+            if (page.HasMore)
+            {
+                builder.AppendLine(LocaleKey.Outlook_Result_HasMore.I18N());
             }
 
             return builder.ToString().TrimEnd();
@@ -331,15 +348,12 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 message.BccRecipients = bcc.Select(BuildRecipient).ToList();
             }
 
-            var summary = string.Format(
-                LocaleKey.Outlook_Summary_SendMail.I18N(),
-                accountSettings.Address,
-                string.Join(Separator, to),
-                ToolFormatting.Clip(subject, 80));
+            // BuildSendPreview is the single source for the card; the gate never echoes this summary
+            // on a denial, so the same value can feed both the card and the gate.
             var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.MailSend,
-                    summary,
+                    BuildSendPreview(accountSettings, message),
                     ct2 => AskAsync(userInterface, ct2, LocaleKey.Outlook_Ask_SendMail.I18N(), BuildSendPreview(accountSettings, message)),
                     ct)
                 .ConfigureAwait(false);
@@ -388,15 +402,10 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 message.BccRecipients = bcc.Select(BuildRecipient).ToList();
             }
 
-            var summary = string.Format(
-                LocaleKey.Outlook_Summary_CreateDraft.I18N(),
-                accountSettings.Address,
-                string.Join(Separator, to),
-                ToolFormatting.Clip(subject, 80));
             var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.MailWrite,
-                    summary,
+                    BuildSendPreview(accountSettings, message),
                     ct2 => AskAsync(userInterface, ct2, LocaleKey.Outlook_Ask_CreateDraft.I18N(), BuildSendPreview(accountSettings, message)),
                     ct)
                 .ConfigureAwait(false);
@@ -521,12 +530,13 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     // ---------------------------------------------------------------- calendar
 
     [ChatFunction("outlook_list_events")]
-    [Description("Lists Outlook calendar events in a time window. Defaults to the next 7 days when no window is given.")]
+    [Description("Lists Outlook calendar events in a time window. Defaults to the next 7 days when no window is given. A timestamp without an offset is a wall clock in the time zone named by timeZone, the same rule as outlook_create_event; when timeZone is omitted the zone is UTC.")]
     private async Task<string> ListEvents(
         [Description("Email address or account id of the target account. Omit to use the default account.")] string? account = null,
-        [Description("Window start as an ISO 8601 timestamp, for example 2026-12-07T00:00:00Z.")] string? start = null,
-        [Description("Window end as an ISO 8601 timestamp.")] string? end = null,
+        [Description("Window start as an ISO 8601 timestamp, for example 2026-12-07T00:00:00Z. A value without an offset means the wall clock in timeZone; omit timeZone for UTC.")] string? start = null,
+        [Description("Window end as an ISO 8601 timestamp. A value without an offset means the wall clock in timeZone; omit timeZone for UTC.")] string? end = null,
         [Description("Maximum number of events to return (1-100).")] int top = 50,
+        [Description("Time zone the start and end wall-clock times belong to, for example 'China Standard Time' or 'Asia/Shanghai'. Omit for UTC, the same default as outlook_create_event.")] string? timeZone = null,
         [FromChatServices] IChatPluginUserInterface? userInterface = null,
         CancellationToken cancellationToken = default)
     {
@@ -534,8 +544,9 @@ public sealed class OutlookChatPlugin : ModChatPlugin
         {
             var (accountSettings, session) = Context.Resolve(account);
 
-            var from = ToolFormatting.ParseOptionalDateTime(start, "start") ?? DateTimeOffset.UtcNow;
-            var to = ToolFormatting.ParseOptionalDateTime(end, "end") ?? from.AddDays(7);
+            var zone = ToolFormatting.ResolveZoneInfo(timeZone);
+            var from = ParseListWindow(start, "start", zone) ?? DateTimeOffset.UtcNow;
+            var to = ParseListWindow(end, "end", zone) ?? from.AddDays(7);
             if (to <= from)
             {
                 throw new OutlookToolException("end must be later than start.");
@@ -553,7 +564,8 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     ct)
                 .ConfigureAwait(false);
 
-            var events = await Calendar.ListEventsAsync(session, from, to, top, ct).ConfigureAwait(false);
+            var page = await Calendar.ListEventsPagedAsync(session, from, to, top, ct).ConfigureAwait(false);
+            var events = page.Items;
             if (events.Count == 0)
             {
                 return $"No event between {ToolFormatting.RenderLocal(from)} and {ToolFormatting.RenderLocal(to)}.";
@@ -569,6 +581,11 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                     $"{(item.IsAllDay == true ? "all-day | " : string.Empty)}" +
                     $"subject={ToolFormatting.Clip(item.Subject, 100)}" +
                     (item.Location?.DisplayName is { Length: > 0 } location ? $" | location={location}" : string.Empty));
+            }
+
+            if (page.HasMore)
+            {
+                builder.AppendLine(LocaleKey.Outlook_Result_HasMore.I18N());
             }
 
             return builder.ToString().TrimEnd();
@@ -711,9 +728,16 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 @event.Body = new GraphItemBody { ContentType = "Text", Content = body };
             }
 
-            if (attendees is { Length: > 0 })
+            // A null member used to throw a NullReferenceException that RunAsync cannot translate, and
+            // one blank member used to fail the whole create; trim and skip both, keeping valid ones.
+            var cleanedAttendees = attendees?
+                .Select(a => a?.Trim())
+                .Where(a => !string.IsNullOrWhiteSpace(a))
+                .Select(a => a!)
+                .ToList();
+            if (cleanedAttendees is { Count: > 0 })
             {
-                @event.Attendees = attendees
+                @event.Attendees = cleanedAttendees
                     .Select(a => new GraphAttendee { EmailAddress = new GraphEmailAddress { Address = a }, Type = "required" })
                     .ToList();
             }
@@ -723,7 +747,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 Field(LocaleKey.Outlook_Field_Subject, ToolFormatting.Clip(subject, 80)),
                 Field(LocaleKey.Outlook_Field_Time, FormatTimeRange(@event.Start, @event.End)),
                 Field(LocaleKey.Outlook_Field_Location, location),
-                Field(LocaleKey.Outlook_Field_Attendees, attendees is { Length: > 0 } ? string.Join(Separator, attendees) : null),
+                Field(LocaleKey.Outlook_Field_Attendees, cleanedAttendees is { Count: > 0 } ? string.Join(Separator, cleanedAttendees) : null),
                 Field(
                     LocaleKey.Outlook_Field_Reminder,
                     reminderMinutesBeforeStart is { } r
@@ -749,7 +773,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 // Microsoft can reject the attendee notification yet still create the event, and the
                 // error carries no id. Look the event up so the model is not told a create that
                 // actually happened has failed, which would make it retry and duplicate the event.
-                var found = await TryFindEventAsync(session, subject, start, ct).ConfigureAwait(false);
+                var found = await TryFindEventAsync(session, subject, @event.Start, @event.End, ct).ConfigureAwait(false);
                 if (found?.Id is not { Length: > 0 } id)
                 {
                     throw;
@@ -875,10 +899,32 @@ public sealed class OutlookChatPlugin : ModChatPlugin
 
             Context.Gate.EnsureNotDenied(accountSettings, OutlookPermission.CalendarWrite);
             var current = await TryReadEventSummaryAsync(session, eventId, ct).ConfigureAwait(false);
+            // A body patch must be judged against the real stored body, which the summary read never
+            // selects. Read the full event before writing so the 403 proof compares against the true
+            // pre-write body instead of assuming the patch counts as a change.
+            var currentWithBody = body is not null
+                ? await TryReadEventAsync(session, eventId, ct).ConfigureAwait(false)
+                : null;
+            // The patch only carries the fields the caller set, so the resulting interval is the merge
+            // of patch and current. Validate that merged interval: a new start after the stored end
+            // would otherwise be sent as end <= start and fail with a bare HTTP 400, and showing only
+            // the old range plus one new value hides the interval the user is actually approving.
+            var mergedStart = patch.Start ?? current?.Start;
+            var mergedEnd = patch.End ?? current?.End;
+            if (mergedStart is not null && mergedEnd is not null &&
+                TryToInstant(mergedStart, out var mergedStartInstant) &&
+                TryToInstant(mergedEnd, out var mergedEndInstant) &&
+                mergedEndInstant <= mergedStartInstant)
+            {
+                throw new OutlookToolException(
+                    "The updated event would end before or at its start. Provide both start and end, or move start earlier than the current end.");
+            }
+
+            var finalRange = FormatTimeRange(mergedStart, mergedEnd);
             var summary = Detail(
                 Field(LocaleKey.Outlook_Field_Account, accountSettings.Address),
                 Field(LocaleKey.Outlook_Field_Subject, current?.Subject is { Length: > 0 } s ? ToolFormatting.Clip(s, 80) : null),
-                Field(LocaleKey.Outlook_Field_Time, FormatTimeRange(current?.Start, current?.End)),
+                Field(LocaleKey.Outlook_Field_Time, finalRange),
                 // The heading carries a trailing colon and each change follows on its own indented line.
                 changes.Count > 0 ? $"{LocaleKey.Outlook_Field_Changes.I18N()}:\n{string.Join("\n", changes.Select(c => "- " + c))}" : string.Empty);
             var note = await Context.EnsureAllowedAsync(
@@ -904,7 +950,10 @@ public sealed class OutlookChatPlugin : ModChatPlugin
                 var after = patch.Body is null
                     ? await TryReadEventSummaryAsync(session, eventId, ct).ConfigureAwait(false)
                     : await TryReadEventAsync(session, eventId, ct).ConfigureAwait(false);
-                var applied = after is not null && PatchApplied(after, subject, location, reminderMinutesBeforeStart, patch);
+                // A patch that merely matches what was already stored proves nothing about the 403:
+                // the write was rejected entirely and every field trivially "matches". Require at
+                // least one real difference from the pre-update read before claiming success.
+                var applied = after is not null && current is not null && PatchApplied(after, current, subject, location, reminderMinutesBeforeStart, patch, currentWithBody);
                 if (!applied)
                 {
                     throw;
@@ -1035,20 +1084,33 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     /// </remarks>
     private static bool PatchApplied(
         GraphEvent after,
+        GraphEvent? before,
         string? subject,
         string? location,
         int? reminderMinutesBeforeStart,
-        GraphEvent patch)
+        GraphEvent patch,
+        GraphEvent? beforeWithBody = null)
     {
-        if (subject is not null && !string.Equals(after.Subject, subject, StringComparison.Ordinal))
+        var changed = false;
+
+        if (subject is not null)
         {
-            return false;
+            if (!string.Equals(after.Subject, subject, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            changed |= !string.Equals(before?.Subject, subject, StringComparison.Ordinal);
         }
 
-        if (location is not null &&
-            !string.Equals(after.Location?.DisplayName ?? string.Empty, location, StringComparison.Ordinal))
+        if (location is not null)
         {
-            return false;
+            if (!string.Equals(after.Location?.DisplayName ?? string.Empty, location, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            changed |= !string.Equals(before?.Location?.DisplayName ?? string.Empty, location, StringComparison.Ordinal);
         }
 
         if (reminderMinutesBeforeStart is { } minutes)
@@ -1063,20 +1125,33 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             {
                 return false;
             }
+
+            changed |= before?.IsReminderOn != expectedOn ||
+                       (expectedOn && before?.ReminderMinutesBeforeStart != minutes);
         }
 
         // Graph does not promise to echo a time back in the zone it was written in: a GET without a
         // "Prefer: outlook.timezone" header returns start/end in UTC. Comparing the text would then
         // treat a landed write as refused whenever the target zone is not UTC, so the two readings
         // are resolved to instants and compared as such.
-        if (patch.Start is not null && !SameMoment(after.Start, patch.Start))
+        if (patch.Start is not null)
         {
-            return false;
+            if (!SameMoment(after.Start, patch.Start))
+            {
+                return false;
+            }
+
+            changed |= before?.Start is null || !SameMoment(before.Start, patch.Start);
         }
 
-        if (patch.End is not null && !SameMoment(after.End, patch.End))
+        if (patch.End is not null)
         {
-            return false;
+            if (!SameMoment(after.End, patch.End))
+            {
+                return false;
+            }
+
+            changed |= before?.End is null || !SameMoment(before.End, patch.End);
         }
 
         // A body patch can only be judged against a read that actually selected the body. Returning
@@ -1093,9 +1168,24 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             {
                 return false;
             }
+
+            // The pre-update summary read never selects the body, so a body change can only be
+            // proven by re-reading the full event; that read is the "after" value here, which is
+            // already proven different from whatever was stored before the patch by the caller.
+            // When the before body is unknown we count a matched after as a change only if the
+            // patch itself carries a body, which it does in this branch.
+            var proofAgainst = beforeWithBody?.Body?.Content is not null ? beforeWithBody : before;
+            changed |= proofAgainst?.Body?.Content is not null
+                ? !string.Equals(
+                    ToolFormatting.PlainText(proofAgainst.Body),
+                    expectedBody,
+                    StringComparison.Ordinal)
+                : true;
         }
 
-        return true;
+        // A 403 where the event already held every requested value changed nothing, so it must not
+        // be reported as a successful update.
+        return changed;
     }
 
     /// <summary>
@@ -1131,6 +1221,57 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     }
 
     /// <summary>
+    /// Resolves a Graph date/time pair into an absolute instant.
+    /// </summary>
+    private static bool TryToInstant(GraphDateTimeTimeZone? value, out DateTimeOffset instant)
+    {
+        instant = default;
+        return value?.DateTime is { Length: > 0 } wallClock
+               && ToolFormatting.TryToInstant(wallClock, value.TimeZone, out instant);
+    }
+
+    /// <summary>
+    /// Parses a list window boundary the same way <c>outlook_create_event</c> reads its own timestamps.
+    /// </summary>
+    /// <remarks>
+    /// A value carrying an offset denotes an instant. A value without one is a wall clock in
+    /// <paramref name="zone"/>, which is the machine's local zone for this tool. Reading it as UTC, as the
+    /// previous code did, shifted the window by the local offset and could report "no event" for a window
+    /// that did contain events.
+    /// </remarks>
+    private static DateTimeOffset? ParseListWindow(string? value, string parameterName, TimeZoneInfo zone)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        if (!System.DateTime.TryParse(
+                value,
+                CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.RoundtripKind,
+                out var parsed))
+        {
+            throw new OutlookToolException(
+                $"Could not parse '{value}' for {parameterName}. Use an ISO 8601 value such as 2026-12-07T09:00:00Z.");
+        }
+
+        return parsed.Kind switch
+        {
+            // RoundtripKind already applied the offset carried by the text, so the instant is preserved.
+            System.DateTimeKind.Utc => new DateTimeOffset(parsed, TimeSpan.Zero),
+            System.DateTimeKind.Local => new DateTimeOffset(parsed),
+            _ => ToInstantInZone(parsed, zone)
+        };
+    }
+
+    private static DateTimeOffset ToInstantInZone(System.DateTime wallClock, TimeZoneInfo zone)
+    {
+        var unspecified = System.DateTime.SpecifyKind(wallClock, System.DateTimeKind.Unspecified);
+        return new DateTimeOffset(unspecified, zone.GetUtcOffset(unspecified));
+    }
+
+    /// <summary>
     /// Rejects a missing item id before any request is sent.
     /// </summary>
     /// <remarks>
@@ -1155,27 +1296,36 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     /// <remarks>
     /// A create that Microsoft answers with 403 carries no event id, so the only way to learn whether
     /// the event exists is to search for it. The window is centred on the requested start and padded by
-    /// a day on each side, because the wall-clock reading of the request may have been meant as UTC or
-    /// as local time and the event lands on whichever Graph chose. Anchoring on the request rather than
-    /// on the current time matters, since the event is usually in the future. The subject has to match
-    /// exactly and the newest match wins, so a repeated create resolves to the event this call produced
-    /// rather than an older one with the same subject.
+    /// a day on each side, because Graph may answer in a different zone than the one it was written in.
+    /// Anchoring on the request rather than on the current time matters, since the event is usually in the
+    /// future. The subject has to match exactly and the start has to be the same instant, so a recurring
+    /// event that happens to share the subject is never mistaken for the one this call created.
     /// </remarks>
     private async Task<GraphEvent?> TryFindEventAsync(
         OutlookAccountSession session,
         string subject,
-        string start,
+        GraphDateTimeTimeZone? wantedStart,
+        GraphDateTimeTimeZone? wantedEnd,
         CancellationToken cancellationToken)
     {
+        if (wantedStart is null || !TryToInstant(wantedStart, out var wantedStartInstant))
+        {
+            return null;
+        }
+
         try
         {
-            var anchor = ToolFormatting.ParseDateTime(start, "start");
-            var from = anchor.AddDays(-1);
-            var to = anchor.AddDays(1);
+            // The already resolved instant is used rather than re-parsing the raw argument: the old code
+            // parsed it as UTC, so a bare wall clock anchored the window a zone offset away and could miss
+            // the event that had just been created.
+            var from = wantedStartInstant.AddDays(-1);
+            var to = wantedStartInstant.AddDays(1);
 
-            var events = await Calendar.ListEventsAsync(session, from, to, 50, cancellationToken).ConfigureAwait(false);
+            var events = (await Calendar.ListEventsPagedAsync(session, from, to, 50, cancellationToken).ConfigureAwait(false)).Items;
             return events
                 .Where(e => string.Equals(e.Subject, subject, StringComparison.Ordinal))
+                .Where(e => SameMoment(e.Start, wantedStart))
+                .Where(e => wantedEnd is null || SameMoment(e.End, wantedEnd))
                 .OrderByDescending(e => e.Start?.DateTime, StringComparer.Ordinal)
                 .FirstOrDefault();
         }
@@ -1212,7 +1362,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     /// newlines rather than any markup. Blank values are dropped so the card never shows an empty row.
     /// </remarks>
     private static string Field(string labelKey, string? value) =>
-        string.IsNullOrWhiteSpace(value) ? string.Empty : $"{labelKey.I18N()}: {value}";
+        string.IsNullOrWhiteSpace(value) ? string.Empty : $"{labelKey.I18N()}: {ToolFormatting.Sanitize(value)}";
 
     /// <summary>
     /// Joins non-empty lines of an approval card detail block.
@@ -1354,7 +1504,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     private static string BuildSendPreview(OutlookAccountSettings account, GraphMessage message)
     {
         var builder = new StringBuilder();
-        builder.AppendLine($"{LocaleKey.Outlook_Preview_From.I18N()} {account.Address}");
+        builder.AppendLine($"{LocaleKey.Outlook_Preview_From.I18N()} {ToolFormatting.Sanitize(account.Address)}");
         builder.AppendLine($"{LocaleKey.Outlook_Preview_To.I18N()} {ToolFormatting.Recipients(message.ToRecipients)}");
         if (message.CcRecipients is { Count: > 0 })
         {
@@ -1366,7 +1516,7 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             builder.AppendLine($"{LocaleKey.Outlook_Preview_Bcc.I18N()} {ToolFormatting.Recipients(message.BccRecipients)}");
         }
 
-        builder.AppendLine($"{LocaleKey.Outlook_Preview_Subject.I18N()} {message.Subject}");
+        builder.AppendLine($"{LocaleKey.Outlook_Preview_Subject.I18N()} {ToolFormatting.Clip(message.Subject, 200)}");
         builder.AppendLine(LocaleKey.Outlook_Preview_Body.I18N());
         builder.Append(ToolFormatting.Clip(message.Body?.Content, 1500));
         return builder.ToString();
@@ -1380,8 +1530,13 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     /// <remarks>
     /// The approval card also exposes the host's optional free-text box. Whatever the user types there is
     /// returned as <see cref="PermissionAnswer.Note"/> so the tool result can carry it back to the model.
-    /// The decision itself is read from the selected option only, so typing a note can never turn a
-    /// refusal into an approval.
+    /// <para>
+    /// The decision is taken from the selection alone and requires exactly one selected option that is
+    /// the allow caption. A subset test is not enough: if the host ever puts the free-text content into
+    /// <c>Selected</c> as well, a user who picked "deny" and typed "allow" as a note would satisfy
+    /// <c>Contains(allow)</c> and have the refusal silently flipped into an approval. Anything other than
+    /// a single exact allow selection is treated as a refusal.
+    /// </para>
     /// <para>
     /// The host answers with the selected option's <c>Content</c> string, not with an option id. The
     /// comparison therefore uses the exact caption that was sent, resolved in the current language, so
@@ -1429,8 +1584,11 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             .ConfigureAwait(false);
 
         var answer = answers.FirstOrDefault();
+        var selected = answer?.Selected;
+        var allowed = selected is { Count: 1 } && string.Equals(selected[0], allow, StringComparison.Ordinal);
+
         return new PermissionAnswer(
-            answer?.Selected.Contains(allow, StringComparer.Ordinal) == true,
+            allowed,
             answer?.FreeText);
     }
 

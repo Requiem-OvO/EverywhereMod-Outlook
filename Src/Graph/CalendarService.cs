@@ -7,6 +7,9 @@ namespace Outlook.Graph;
 /// </summary>
 public sealed class CalendarService(GraphClient client)
 {
+    // Paging caps: follow @odata.nextLink at most this many extra pages, so a looping or hostile
+    // nextLink can never turn a list call into an unbounded loop. Mirrors the cap in MailService.
+    private const int MaxPages = 10;
     private const string SelectFields =
         "id,subject,bodyPreview,start,end,location,organizer,attendees,isAllDay,isCancelled,isReminderOn,reminderMinutesBeforeStart,isOnlineMeeting,onlineMeetingUrl,webLink,categories,sensitivity,showAs,recurrence,seriesMasterId,type";
 
@@ -38,17 +41,62 @@ public sealed class CalendarService(GraphClient client)
         int top,
         CancellationToken cancellationToken)
     {
+        var page = await ListEventsPagedAsync(session, start, end, top, cancellationToken).ConfigureAwait(false);
+        return page.Items;
+    }
+
+    /// <summary>
+    /// Lists events in a time window, following <c>@odata.nextLink</c> until <paramref name="top"/> items are
+    /// collected or no link remains. <see cref="GraphPageResult{T}.HasMore"/> signals that paging
+    /// stopped at a cap while more items exist.
+    /// </summary>
+    public async Task<GraphPageResult<GraphEvent>> ListEventsPagedAsync(
+        OutlookAccountSession session,
+        DateTimeOffset start,
+        DateTimeOffset end,
+        int top,
+        CancellationToken cancellationToken)
+    {
         var from = start.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ");
         var to = end.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ");
+        var limit = Math.Clamp(top, 1, 100);
 
-        var page = await client.GetAsync(
-                session,
-                $"/me/calendarView?startDateTime={from}&endDateTime={to}&$top={Math.Clamp(top, 1, 100)}&$select={SelectFields}&$orderby=start/dateTime",
-                GraphJsonContext.Default.GraphEventPage,
-                cancellationToken)
-            .ConfigureAwait(false);
+        var items = new List<GraphEvent>();
 
-        return page.Value ?? [];
+        var path = $"/me/calendarView?startDateTime={from}&endDateTime={to}&$top={limit}&$select={SelectFields}&$orderby=start/dateTime";
+        string? nextLink = null;
+        var truncated = false;
+        for (var pageIndex = 0; pageIndex < MaxPages; pageIndex++)
+        {
+            var page = await client.GetAsync(
+                    session,
+                    path,
+                    GraphJsonContext.Default.GraphEventPage,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (page.Value is { Count: > 0 } values)
+            {
+                var take = limit - items.Count;
+                // Dropping items that are already in this page means the caller is not seeing everything,
+                // even when no further page exists.
+                if (values.Count > take)
+                {
+                    truncated = true;
+                }
+
+                items.AddRange(values.Take(take));
+            }
+            nextLink = page.OdataNextLink;
+            if (string.IsNullOrWhiteSpace(nextLink) || items.Count >= limit)
+            {
+                break;
+            }
+            path = nextLink;
+        }
+
+        // A link that was never followed, or items dropped from a page, both mean the result is not exhaustive.
+        var hasMore = truncated || !string.IsNullOrWhiteSpace(nextLink);
+        return new GraphPageResult<GraphEvent> { Items = items, HasMore = hasMore };
     }
 
     /// <summary>

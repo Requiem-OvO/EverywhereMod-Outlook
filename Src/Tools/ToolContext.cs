@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text;
+using System.Text.RegularExpressions;
 using Outlook.Authentication;
 using Outlook.Configuration;
 using Outlook.Graph;
@@ -29,7 +31,8 @@ public sealed class ToolContext(OutlookAccountManager manager, PermissionGate ga
             // Do not enumerate the configured addresses: this runs before any permission gate, so a
             // message that lists them would hand the model the address of every account, including
             // ones the user denied all access to. The model can ask for list_accounts instead.
-            var known = Manager.Settings.Accounts.Count == 0
+            var accounts = Manager.Settings.SnapshotAccounts();
+            var known = accounts.Count == 0
                 ? "no account is connected"
                 : "the requested account is not connected";
 
@@ -70,7 +73,35 @@ public sealed class OutlookToolException(string message) : Exception(message);
 public static class ToolFormatting
 {
     /// <summary>
-    /// Truncates long text so a single tool result cannot flood the model context.
+    /// Replaces line breaks and other control characters with a space, so untrusted text rendered into
+    /// a plain text approval card cannot forge an extra "label: value" line.
+    /// </summary>
+    /// <remarks>
+    /// The approval card detail block is a plain <c>TextBlock</c> laid out with newlines, so a subject,
+    /// location or sender name containing "\n" would draw a fake row such as "To: attacker@example.com"
+    /// and break informed consent. Shared with the model side on purpose: a forged line is just as
+    /// misleading in a tool result. C0/C1 controls and the Unicode line/paragraph separators are
+    /// flattened; anything else (including CJK and punctuation) passes through unchanged.
+    /// </remarks>
+    public static string Sanitize(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
+        var builder = new StringBuilder(value.Length);
+        foreach (var c in value)
+        {
+            builder.Append(char.IsControl(c) || c == '\u2028' || c == '\u2029' ? ' ' : c);
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>
+    /// Truncates long text so a single tool result cannot flood the model context, flattening control
+    /// characters so the text cannot forge a line of an approval card or a tool result.
     /// </summary>
     public static string Clip(string? value, int max)
     {
@@ -79,7 +110,7 @@ public static class ToolFormatting
             return string.Empty;
         }
 
-        return value.Length <= max ? value : value[..max] + $"… (+{value.Length - max} chars)";
+        return Sanitize(value.Length <= max ? value : value[..max] + $"… (+{value.Length - max} chars)");
     }
 
     /// <summary>
@@ -95,15 +126,18 @@ public static class ToolFormatting
         return string.Join(
             ", ",
             recipients
-                .Select(r => r.EmailAddress?.Address ?? r.EmailAddress?.Name)
+                .Select(r => Sanitize(r.EmailAddress?.Address ?? r.EmailAddress?.Name))
                 .Where(a => !string.IsNullOrWhiteSpace(a)));
     }
 
     /// <summary>
     /// Renders an addressable party such as <c>From</c> or <c>Organizer</c>.
     /// </summary>
-    public static string Party(GraphRecipient? recipient) =>
-        recipient?.EmailAddress?.Address ?? recipient?.EmailAddress?.Name ?? string.Empty;
+    public static string Party(GraphRecipient? recipient)
+    {
+        var party = Sanitize(recipient?.EmailAddress?.Address ?? recipient?.EmailAddress?.Name);
+        return string.IsNullOrWhiteSpace(party) ? string.Empty : party;
+    }
 
     /// <summary>
     /// Converts an ISO timestamp into the machine's local time zone.
@@ -270,6 +304,15 @@ public static class ToolFormatting
     /// <summary>
     /// Strips HTML tags from a message body so the model receives readable text.
     /// </summary>
+    /// <remarks>
+    /// <c>script</c> and <c>style</c> blocks are dropped whole first: their content is never visible text
+    /// (HTML mail inlines CSS everywhere), and it is also a prompt injection channel. An unclosed
+    /// <c>script</c>/<c>style</c> open tag drops everything to the end of the input as well, because it
+    /// would otherwise let the script-like content survive with only the tag stripped. If either pattern
+    /// exceeds its match timeout, this falls back to merely stripping HTML tags (without the whole-block
+    /// removal) rather than letting the call hang on attacker-controlled markup. Paragraph breaks
+    /// are kept, because flattening them makes plain text bodies unreadable for the model.
+    /// </remarks>
     public static string PlainText(GraphItemBody? body)
     {
         if (body?.Content is null or "")
@@ -277,15 +320,28 @@ public static class ToolFormatting
             return string.Empty;
         }
 
-        if (!string.Equals(body.ContentType, "html", StringComparison.OrdinalIgnoreCase))
+        var text = body.Content;
+        if (string.Equals(body.ContentType, "html", StringComparison.OrdinalIgnoreCase))
         {
-            return body.Content;
+            try
+            {
+                // Closed blocks first, then the unclosed tail: an open <script>/<style> with no close
+                // tag would otherwise have only the tag itself removed and let its content leak to the model.
+                text = ScriptStyleRegex.Replace(text, " ");
+                text = UnclosedScriptStyleRegex.Replace(text, " ");
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                // On a timeout fall back to tag-stripping only (done below). The content is preserved
+                // rather than dropped whole, which is safer than hanging on hostile markup. Plain-text
+                // bodies never enter this branch, so their behaviour is unchanged.
+            }
+
+            text = HtmlTagRegex.Replace(text, " ");
+            text = System.Net.WebUtility.HtmlDecode(text);
         }
 
-        var text = HtmlTagRegex().Replace(body.Content, " ");
-        text = System.Net.WebUtility.HtmlDecode(text);
-        text = WhitespaceRegex().Replace(text, " ");
-        return text.Trim();
+        return NormalizeParagraphs(text);
     }
 
     /// <summary>
@@ -388,11 +444,50 @@ public static class ToolFormatting
     public static DateTimeOffset? ParseOptionalDateTime(string? value, string parameterName) =>
         string.IsNullOrWhiteSpace(value) ? null : ParseDateTime(value, parameterName);
 
-    private static System.Text.RegularExpressions.Regex HtmlTagRegex() =>
-        new("<[^>]+>", System.Text.RegularExpressions.RegexOptions.Compiled);
+    /// <summary>
+    /// Collapses runs of horizontal whitespace within each line while keeping the line breaks, so
+    /// paragraphs, lists and quoted blocks stay readable. Blank margins are trimmed, but the empty
+    /// lines between paragraphs are preserved.
+    /// </summary>
+    private static string NormalizeParagraphs(string text)
+    {
+        var lines = text
+            .Replace("\r\n", "\n")
+            .Replace('\r', '\n')
+            .Split('\n')
+            .Select(line => string.Join(" ", line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)))
+            .ToList();
 
-    private static System.Text.RegularExpressions.Regex WhitespaceRegex() =>
-        new(@"\s+", System.Text.RegularExpressions.RegexOptions.Compiled);
+        while (lines.Count > 0 && lines[0].Length == 0)
+        {
+            lines.RemoveAt(0);
+        }
+
+        while (lines.Count > 0 && lines[^1].Length == 0)
+        {
+            lines.RemoveAt(lines.Count - 1);
+        }
+
+        return string.Join("\n", lines);
+    }
+
+    // Compiled once and reused: allocating a fresh compiled regex per message made PlainText's cost
+    // grow with the thread instead of with the text.
+    private static readonly Regex HtmlTagRegex = new("<[^>]+>", RegexOptions.Compiled);
+
+    private static readonly Regex ScriptStyleRegex = new(
+        @"<(script|style)\b[^>]*>.*?</\1\s*>",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Singleline,
+        TimeSpan.FromSeconds(1));
+
+    // An open <script>/<style> without its close tag: everything from the open tag to the end of the
+    // input is script-like content, so it is dropped whole just like a closed block. Without this a
+    // single unclosed "<script>" lets the rest of the body flow into the model context as text.
+    // The timeout guards against quadratic scans on many unclosed open tags.
+    private static readonly Regex UnclosedScriptStyleRegex = new(
+        @"<(script|style)\b[^>]*>.*\z",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Singleline,
+        TimeSpan.FromSeconds(1));
 }
 
 /// <summary>

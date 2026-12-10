@@ -16,6 +16,7 @@
   <data name="Outlook_Settings_ExpandHint" xml:space="preserve"><value>Click to manage permissions</value></data>
   <data name="Outlook_Settings_SecretStoreUnavailable" xml:space="preserve"><value>The host secret store is unavailable, so tokens cannot be stored. Connect accounts from the main Everywhere window.</value></data>
   <data name="Outlook_Settings_ConnectFailed" xml:space="preserve"><value>Sign-in failed</value></data>
+  <data name="Outlook_Settings_DisconnectFailed" xml:space="preserve"><value>Could not fully disconnect the account</value></data>
   <data name="Outlook_Settings_ConnectCancelled" xml:space="preserve"><value>Sign-in was cancelled or timed out.</value></data>
   <data name="Outlook_Settings_Connected" xml:space="preserve"><value>Connected</value></data>
   <data name="Outlook_Settings_ShowFullBody" xml:space="preserve"><value>Show the full description in approval cards</value></data>
@@ -81,6 +82,8 @@
   <data name="Outlook_Preview_Bcc" xml:space="preserve"><value>Bcc:</value></data>
   <data name="Outlook_Preview_Subject" xml:space="preserve"><value>Subject:</value></data>
   <data name="Outlook_Preview_Body" xml:space="preserve"><value>--- Body ---</value></data>
+  <!-- Appended to a list result that was truncated by a paging cap. -->
+  <data name="Outlook_Result_HasMore" xml:space="preserve"><value>More results exist; raise top or narrow the query to see them.</value></data>
   <!-- Field changes listed inside the approval card. -->
   <data name="Outlook_Change_MarkRead" xml:space="preserve"><value>mark as read</value></data>
   <data name="Outlook_Change_MarkUnread" xml:space="preserve"><value>mark as unread</value></data>

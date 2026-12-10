@@ -25,7 +25,12 @@ public sealed class TokenBundle
     /// <summary>
     /// Returns whether the access token is about to expire and should be refreshed.
     /// </summary>
-    public bool NeedsRefresh(TimeSpan skew) => ExpiresAt - skew <= DateTimeOffset.UtcNow;
+    /// <remarks>
+    /// The skew is added to the current time rather than subtracted from <see cref="ExpiresAt"/>: a bundle
+    /// stored without an expiry deserializes to <see cref="DateTimeOffset.MinValue"/>, and subtracting from
+    /// that underflows and throws instead of simply reporting that a refresh is needed.
+    /// </remarks>
+    public bool NeedsRefresh(TimeSpan skew) => ExpiresAt <= DateTimeOffset.UtcNow + skew;
 }
 
 /// <summary>

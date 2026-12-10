@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Outlook.Configuration;
 using Outlook.Tools;
 using Outlook.Views;
+using System.Runtime.ExceptionServices;
 
 namespace Outlook;
 
@@ -82,14 +83,20 @@ public sealed class OutlookMod : IMod, IAsyncDisposable
             return;
         }
 
-        try
+        // Every owned item is released independently so one failing cleanup cannot
+        // skip the rest; exceptions are accumulated and rethrown at the end.
+        var errors = new List<Exception>();
+        await DisposeStepAsync(async () =>
         {
             if (_settingsRegistration is { } settingsRegistration)
             {
                 await settingsRegistration.DisposeAsync().ConfigureAwait(false);
                 _settingsRegistration = null;
             }
+        }, errors).ConfigureAwait(false);
 
+        await DisposeStepAsync(async () =>
+        {
             if (_pluginRegistration is { } pluginRegistration)
             {
                 if (_context?.StopReason == ModStopReason.Exit)
@@ -104,17 +111,30 @@ public sealed class OutlookMod : IMod, IAsyncDisposable
 
                 _pluginRegistration = null;
             }
+        }, errors).ConfigureAwait(false);
 
+        await DisposeStepAsync(() =>
+        {
             _plugin?.Dispose();
             _plugin = null;
+            return Task.CompletedTask;
+        }, errors).ConfigureAwait(false);
 
+        await DisposeStepAsync(() =>
+        {
             _settingsBuilder?.Dispose();
             _settingsBuilder = null;
+            return Task.CompletedTask;
+        }, errors).ConfigureAwait(false);
 
+        await DisposeStepAsync(() =>
+        {
             _accountManager?.Dispose();
             _accountManager = null;
-        }
-        finally
+            return Task.CompletedTask;
+        }, errors).ConfigureAwait(false);
+
+        await DisposeStepAsync(async () =>
         {
             // Always flush settings, including on application exit where the reversal queue is skipped.
             if (_settingsEngine is { } engine)
@@ -122,8 +142,25 @@ public sealed class OutlookMod : IMod, IAsyncDisposable
                 await engine.DisposeAsync().ConfigureAwait(false);
                 _settingsEngine = null;
             }
+        }, errors).ConfigureAwait(false);
 
-            _context = null;
+        if (errors.Count > 0)
+        {
+            ExceptionDispatchInfo.Capture(errors.Count == 1 ? errors[0] : new AggregateException(errors)).Throw();
+        }
+
+        _context = null;
+    }
+
+    private static async Task DisposeStepAsync(Func<Task> step, List<Exception> errors)
+    {
+        try
+        {
+            await step().ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            errors.Add(e);
         }
     }
 }

@@ -20,6 +20,10 @@ public sealed class OutlookAccountManager : IDisposable
     private readonly ConcurrentDictionary<string, OutlookAccountSession> _sessions = new(StringComparer.OrdinalIgnoreCase);
     private readonly Lock _gate = new();
     private int _isDisposed;
+    // >0 while this manager mutates settings under _gate. Settings raise AccountsChanged
+    // synchronously inside such mutations, which would otherwise forward Changed to
+    // subscribers while _gate is held; suppression lets us raise Changed once, outside.
+    private int _suppressForward;
 
     public OutlookAccountManager(OutlookSettings settings)
     {
@@ -69,7 +73,9 @@ public sealed class OutlookAccountManager : IDisposable
                 return;
             }
 
-            var known = _settings.Accounts.Select(a => a.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            // Snapshotted under the settings lock; never enumerate the live collection.
+            var accounts = _settings.SnapshotAccounts();
+            var known = accounts.Select(a => a.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             foreach (var id in _sessions.Keys.Where(id => !known.Contains(id)).ToArray())
             {
@@ -79,7 +85,7 @@ public sealed class OutlookAccountManager : IDisposable
                 }
             }
 
-            foreach (var account in _settings.Accounts)
+            foreach (var account in accounts)
             {
                 if (_sessions.ContainsKey(account.Id))
                 {
@@ -122,6 +128,14 @@ public sealed class OutlookAccountManager : IDisposable
         OutlookAccountSettings account;
         lock (_gate)
         {
+            // The interactive sign-in above may have run for minutes, during which
+            // Dispose() may have completed. Re-check under the gate so a racing
+            // dispose never lets us persist tokens or create a session afterwards.
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _isDisposed) != 0, this);
+
+            Interlocked.Increment(ref _suppressForward);
+            try
+            {
             _tokenStore.Set(connected.Id, connected.Tokens);
 
             account = _settings.FindAccount(connected.Id) ?? new OutlookAccountSettings();
@@ -133,7 +147,7 @@ public sealed class OutlookAccountManager : IDisposable
             if (_settings.FindAccount(connected.Id) is null)
             {
                 account.ResetToDefaults();
-                _settings.Accounts.Add(account);
+                _settings.AddAccount(account);
             }
 
             if (_sessions.TryRemove(connected.Id, out var stale))
@@ -143,6 +157,11 @@ public sealed class OutlookAccountManager : IDisposable
 
             _sessions[connected.Id] = new OutlookAccountSession(connected.Id, connected.Tokens, _authService, _tokenStore);
             _settings.Normalize();
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _suppressForward);
+            }
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
@@ -152,27 +171,55 @@ public sealed class OutlookAccountManager : IDisposable
     /// <summary>
     /// Removes an account and deletes its stored tokens.
     /// </summary>
+    /// <exception cref="OutlookAuthenticationException">
+    /// The account was removed but its stored tokens could not be confirmed deleted. The caller must not
+    /// report a clean disconnect in that case, because a refresh token would still be readable in the
+    /// secret store.
+    /// </exception>
     public void Disconnect(string accountId)
     {
+        bool tokensRemoved;
+
         lock (_gate)
         {
-            if (_sessions.TryRemove(accountId, out var session))
+            // Same disposed check as ConnectAsync/Reconcile. Dispose() exchanges _isDisposed
+            // before taking _gate, so inside the gate this is sufficient to stop deleting
+            // tokens, mutating settings, or raising Changed after disposal.
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _isDisposed) != 0, this);
+
+            Interlocked.Increment(ref _suppressForward);
+            try
             {
-                session.Dispose();
+                if (_sessions.TryRemove(accountId, out var session))
+                {
+                    session.Dispose();
+                }
+
+                tokensRemoved = _tokenStore.Delete(accountId);
+
+                var account = _settings.FindAccount(accountId);
+                if (account is not null)
+                {
+                    _settings.RemoveAccount(account);
+                }
+
+                _settings.Normalize();
             }
-
-            _tokenStore.Delete(accountId);
-
-            var account = _settings.FindAccount(accountId);
-            if (account is not null)
+            finally
             {
-                _settings.Accounts.Remove(account);
+                Interlocked.Decrement(ref _suppressForward);
             }
-
-            _settings.Normalize();
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
+
+        // The account is already gone from the list, so this is reported after the change was published:
+        // the caller needs to know the token may still exist rather than believe the disconnect was clean.
+        if (!tokensRemoved)
+        {
+            throw new OutlookAuthenticationException(
+                "The account was removed, but its stored token could not be deleted from the secret store. Remove the entry manually if the host offers a way to do so.");
+        }
     }
 
     /// <summary>
@@ -182,12 +229,25 @@ public sealed class OutlookAccountManager : IDisposable
     {
         lock (_gate)
         {
+            // Same disposed check as Disconnect/ConnectAsync: a disposed manager must not
+            // mutate settings or raise Changed. Dispose() exchanges _isDisposed before
+            // taking _gate, so checking here inside the gate is sufficient.
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _isDisposed) != 0, this);
+
             if (_settings.FindAccount(accountId) is null)
             {
                 return;
             }
 
+            Interlocked.Increment(ref _suppressForward);
+            try
+            {
             _settings.DefaultAccountId = accountId;
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _suppressForward);
+            }
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
@@ -220,6 +280,10 @@ public sealed class OutlookAccountManager : IDisposable
             return;
         }
 
+        // Taken so a ConnectAsync/Reconcile that already passed its pre-await check
+        // cannot persist tokens or create a session after we dispose the client.
+        lock (_gate)
+        {
         _settings.AccountsChanged -= OnSettingsAccountsChanged;
 
         foreach (var session in _sessions.Values)
@@ -229,7 +293,18 @@ public sealed class OutlookAccountManager : IDisposable
 
         _sessions.Clear();
         _httpClient.Dispose();
+        }
     }
 
-    private void OnSettingsAccountsChanged(object? sender, EventArgs e) => Changed?.Invoke(this, EventArgs.Empty);
+    private void OnSettingsAccountsChanged(object? sender, EventArgs e)
+    {
+        // Suppress forwarding while the manager itself mutates settings under _gate;
+        // the mutating method raises Changed once, after releasing the gate.
+        if (Volatile.Read(ref _suppressForward) != 0)
+        {
+            return;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
 }

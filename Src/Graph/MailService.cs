@@ -8,6 +8,12 @@ namespace Outlook.Graph;
 /// </summary>
 public sealed class MailService(GraphClient client)
 {
+    // Paging caps: follow @odata.nextLink at most this many extra pages, so a looping or hostile
+    // nextLink can never turn a list call into an unbounded loop.
+    private const int MaxPages = 10;
+    private static readonly IReadOnlyDictionary<string, string> SearchHeaders =
+        new Dictionary<string, string> { ["ConsistencyLevel"] = "eventual" };
+
     private const string SelectFields =
         "id,subject,bodyPreview,from,toRecipients,ccRecipients,receivedDateTime,sentDateTime,isRead,isDraft,importance,hasAttachments,webLink,categories,parentFolderId";
 
@@ -19,14 +25,59 @@ public sealed class MailService(GraphClient client)
         int top,
         CancellationToken cancellationToken)
     {
-        var page = await client.GetAsync(
-                session,
-                $"/me/mailFolders?$top={Clamp(top, 1, 100)}&$select=id,displayName,totalItemCount,unreadItemCount,parentFolderId",
-                GraphJsonContext.Default.GraphFolderPage,
-                cancellationToken)
-            .ConfigureAwait(false);
+        var page = await ListFoldersPagedAsync(session, top, cancellationToken).ConfigureAwait(false);
+        return page.Items;
+    }
 
-        return page.Value ?? [];
+    /// <summary>
+    /// Lists mail folders, following <c>@odata.nextLink</c> until <paramref name="top"/> items are
+    /// collected or no link remains. <see cref="GraphPageResult{T}.HasMore"/> signals that paging
+    /// stopped at a cap while more items exist.
+    /// </summary>
+    public async Task<GraphPageResult<GraphMailFolder>> ListFoldersPagedAsync(
+        OutlookAccountSession session,
+        int top,
+        CancellationToken cancellationToken)
+    {
+        var limit = Clamp(top, 1, 100);
+        var items = new List<GraphMailFolder>();
+
+        var path = $"/me/mailFolders?$top={limit}&$select=id,displayName,totalItemCount,unreadItemCount,parentFolderId";
+        IReadOnlyDictionary<string, string>? headers = null;
+        string? nextLink = null;
+        var truncated = false;
+        for (var pageIndex = 0; pageIndex < MaxPages; pageIndex++)
+        {
+            var page = await client.GetAsync(
+                    session,
+                    path,
+                    GraphJsonContext.Default.GraphFolderPage,
+                    cancellationToken,
+                    headers)
+                .ConfigureAwait(false);
+            if (page.Value is { Count: > 0 } values)
+            {
+                var take = limit - items.Count;
+                // Dropping items that are already in this page means the caller is not seeing everything,
+                // even when no further page exists.
+                if (values.Count > take)
+                {
+                    truncated = true;
+                }
+
+                items.AddRange(values.Take(take));
+            }
+            nextLink = page.OdataNextLink;
+            if (string.IsNullOrWhiteSpace(nextLink) || items.Count >= limit)
+            {
+                break;
+            }
+            path = nextLink;
+        }
+
+        // A link that was never followed, or items dropped from a page, both mean the result is not exhaustive.
+        var hasMore = truncated || !string.IsNullOrWhiteSpace(nextLink);
+        return new GraphPageResult<GraphMailFolder> { Items = items, HasMore = hasMore };
     }
 
     /// <summary>
@@ -40,12 +91,30 @@ public sealed class MailService(GraphClient client)
         int top,
         CancellationToken cancellationToken)
     {
+        var page = await ListMessagesPagedAsync(session, folderId, search, unreadOnly, top, cancellationToken).ConfigureAwait(false);
+        return page.Items;
+    }
+
+    /// <summary>
+    /// Lists messages of a folder (or the whole mailbox when <paramref name="folderId"/> is <see langword="null"/>),
+    /// following <c>@odata.nextLink</c> until <paramref name="top"/> items are collected or no link remains.
+    /// <see cref="GraphPageResult{T}.HasMore"/> signals that paging stopped at a cap while more items exist.
+    /// </summary>
+    public async Task<GraphPageResult<GraphMessage>> ListMessagesPagedAsync(
+        OutlookAccountSession session,
+        string? folderId,
+        string? search,
+        bool unreadOnly,
+        int top,
+        CancellationToken cancellationToken)
+    {
         var root = string.IsNullOrWhiteSpace(folderId)
             ? "/me/messages"
             : $"/me/mailFolders/{Uri.EscapeDataString(folderId)}/messages";
 
+        var limit = Clamp(top, 1, 50);
         var query = new StringBuilder();
-        query.Append("?$top=").Append(Clamp(top, 1, 50));
+        query.Append("?$top=").Append(limit);
         query.Append("&$select=").Append(SelectFields);
 
         var hasSearch = !string.IsNullOrWhiteSpace(search);
@@ -72,14 +141,44 @@ public sealed class MailService(GraphClient client)
             query.Append("&$orderby=receivedDateTime%20desc");
         }
 
-        var page = await client.GetAsync(
-                session,
-                root + query,
-                GraphJsonContext.Default.GraphMessagePage,
-                cancellationToken)
-            .ConfigureAwait(false);
+        var items = new List<GraphMessage>();
 
-        return page.Value ?? [];
+        var path = root + query;
+        IReadOnlyDictionary<string, string>? headers = hasSearch ? SearchHeaders : null;
+        string? nextLink = null;
+        var truncated = false;
+        for (var pageIndex = 0; pageIndex < MaxPages; pageIndex++)
+        {
+            var page = await client.GetAsync(
+                    session,
+                    path,
+                    GraphJsonContext.Default.GraphMessagePage,
+                    cancellationToken,
+                    headers)
+                .ConfigureAwait(false);
+            if (page.Value is { Count: > 0 } values)
+            {
+                var take = limit - items.Count;
+                // Dropping items that are already in this page means the caller is not seeing everything,
+                // even when no further page exists.
+                if (values.Count > take)
+                {
+                    truncated = true;
+                }
+
+                items.AddRange(values.Take(take));
+            }
+            nextLink = page.OdataNextLink;
+            if (string.IsNullOrWhiteSpace(nextLink) || items.Count >= limit)
+            {
+                break;
+            }
+            path = nextLink;
+        }
+
+        // A link that was never followed, or items dropped from a page, both mean the result is not exhaustive.
+        var hasMore = truncated || !string.IsNullOrWhiteSpace(nextLink);
+        return new GraphPageResult<GraphMessage> { Items = items, HasMore = hasMore };
     }
 
     /// <summary>

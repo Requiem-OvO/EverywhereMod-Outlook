@@ -17,6 +17,21 @@ public sealed record LoopbackAuthorizationResult(string Code, string State);
 /// </summary>
 public sealed class LoopbackRedirectListener : IDisposable
 {
+    /// <summary>
+    /// How long the whole sign-in may take before the wait is abandoned.
+    /// </summary>
+    /// <remarks>
+    /// Without an overall deadline a browser tab that never completes the redirect, or a client that
+    /// connects and then goes silent, leaves the sequential accept loop blocked forever. The settings page
+    /// starts the flow with <see cref="CancellationToken.None"/>, so nothing else would end the wait.
+    /// </remarks>
+    private static readonly TimeSpan SignInDeadline = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// How long a single accepted connection may take to deliver its request line.
+    /// </summary>
+    private static readonly TimeSpan ConnectionTimeout = TimeSpan.FromSeconds(30);
+
     private readonly TcpListener _listener;
     private int _isDisposed;
 
@@ -59,8 +74,29 @@ public sealed class LoopbackRedirectListener : IDisposable
         }
         catch (SocketException)
         {
+            // The IPv6 listener was never stopped or disposed before being replaced, so every sign-in
+            // attempt on a host without IPv6 leaked a socket handle.
+            try
+            {
+                listener.Stop();
+            }
+            catch (SocketException)
+            {
+                // Already closed.
+            }
+
+            listener.Dispose();
+
             listener = new TcpListener(IPAddress.Loopback, 0);
-            listener.Start();
+            try
+            {
+                listener.Start();
+            }
+            catch
+            {
+                listener.Dispose();
+                throw;
+            }
         }
 
         var endpoint = (IPEndPoint)listener.LocalEndpoint;
@@ -70,53 +106,120 @@ public sealed class LoopbackRedirectListener : IDisposable
     /// <summary>
     /// Waits for the browser to hit the redirect URI and extracts the authorization code.
     /// </summary>
-    public async Task<LoopbackAuthorizationResult> WaitForAuthorizationAsync(CancellationToken cancellationToken)
+    /// <param name="expectedState">
+    /// The state this flow generated. A connection whose state does not match is not the browser callback,
+    /// so it is answered and ignored instead of being allowed to end the sign-in.
+    /// </param>
+    public async Task<LoopbackAuthorizationResult> WaitForAuthorizationAsync(
+        string expectedState,
+        CancellationToken cancellationToken)
     {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(SignInDeadline);
+
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            using var client = await _listener.AcceptTcpClientAsync(cancellationToken).ConfigureAwait(false);
-            await using var stream = client.GetStream();
-
-            var requestLine = await ReadRequestLineAsync(stream, cancellationToken).ConfigureAwait(false);
-            if (requestLine is null)
+            TcpClient client;
+            try
             {
-                continue;
+                client = await _listener.AcceptTcpClientAsync(deadline.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new OutlookAuthenticationException(
+                    "The sign-in was not completed in time. Start the connection again and finish it in the browser.");
             }
 
-            var parts = requestLine.Split(' ');
-            if (parts.Length < 2 || !parts[0].Equals("GET", StringComparison.OrdinalIgnoreCase))
+            using (client)
+            await using (var stream = client.GetStream())
             {
-                await WriteResponseAsync(stream, "400 Bad Request", LocaleKey.Outlook_Browser_InvalidRequest.I18N(), cancellationToken).ConfigureAwait(false);
-                continue;
-            }
+                using var connectionTimeout = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);
+                connectionTimeout.CancelAfter(ConnectionTimeout);
 
-            var (path, query) = SplitTarget(parts[1]);
-            if (path is "/favicon.ico")
-            {
-                await WriteResponseAsync(stream, "404 Not Found", string.Empty, cancellationToken).ConfigureAwait(false);
-                continue;
-            }
+                LoopbackAuthorizationResult? result;
+                try
+                {
+                    result = await HandleConnectionAsync(stream, expectedState, connectionTimeout.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    // A connection that opened and then went silent must not block the accept loop; the
+                    // real browser callback can still arrive on the next one.
+                    continue;
+                }
+                catch (Exception e) when (e is UriFormatException or IOException or SocketException or InvalidOperationException)
+                {
+                    // Any unauthenticated local process can connect to this port. A malformed request, or a
+                    // connection that is reset mid-read, must never abort a sign-in the user is completing.
+                    continue;
+                }
 
-            var parameters = ParseQuery(query);
-            if (parameters.TryGetValue("error", out var error))
-            {
-                var description = parameters.TryGetValue("error_description", out var d) ? d : error;
-                await WriteResponseAsync(stream, "200 OK", LocaleKey.Outlook_Browser_SignInFailed.I18N(), cancellationToken).ConfigureAwait(false);
-                throw new OutlookAuthenticationException($"Authorization failed: {error}", description);
+                if (result is not null)
+                {
+                    return result;
+                }
             }
-
-            if (!parameters.TryGetValue("code", out var code) || string.IsNullOrEmpty(code))
-            {
-                await WriteResponseAsync(stream, "400 Bad Request", LocaleKey.Outlook_Browser_MissingCode.I18N(), cancellationToken).ConfigureAwait(false);
-                continue;
-            }
-
-            parameters.TryGetValue("state", out var state);
-            await WriteResponseAsync(stream, "200 OK", LocaleKey.Outlook_Browser_SignInComplete.I18N(), cancellationToken).ConfigureAwait(false);
-            return new LoopbackAuthorizationResult(code, state ?? string.Empty);
         }
+    }
+
+    /// <summary>
+    /// Answers one accepted connection. Returns <see langword="null"/> when the connection carried no
+    /// usable authorization, so the caller keeps waiting.
+    /// </summary>
+    private static async Task<LoopbackAuthorizationResult?> HandleConnectionAsync(
+        NetworkStream stream,
+        string expectedState,
+        CancellationToken cancellationToken)
+    {
+        var requestLine = await ReadRequestLineAsync(stream, cancellationToken).ConfigureAwait(false);
+        if (requestLine is null)
+        {
+            return null;
+        }
+
+        var parts = requestLine.Split(' ');
+        if (parts.Length < 2 || !parts[0].Equals("GET", StringComparison.OrdinalIgnoreCase))
+        {
+            await TryWriteResponseAsync(stream, "400 Bad Request", LocaleKey.Outlook_Browser_InvalidRequest.I18N(), cancellationToken).ConfigureAwait(false);
+            return null;
+        }
+
+        var (path, query) = SplitTarget(parts[1]);
+        if (path is "/favicon.ico")
+        {
+            await TryWriteResponseAsync(stream, "404 Not Found", string.Empty, cancellationToken).ConfigureAwait(false);
+            return null;
+        }
+
+        var parameters = ParseQuery(query);
+        parameters.TryGetValue("state", out var state);
+
+        // The state is checked before anything else is trusted. A local connection that does not carry the
+        // state this flow generated is not the browser callback, so its "error" parameter must not be
+        // treated as a failed sign-in and end the wait.
+        if (!string.Equals(state, expectedState, StringComparison.Ordinal))
+        {
+            await TryWriteResponseAsync(stream, "400 Bad Request", LocaleKey.Outlook_Browser_InvalidRequest.I18N(), cancellationToken).ConfigureAwait(false);
+            return null;
+        }
+
+        if (parameters.TryGetValue("error", out var error))
+        {
+            var description = parameters.TryGetValue("error_description", out var d) ? d : error;
+            await TryWriteResponseAsync(stream, "200 OK", LocaleKey.Outlook_Browser_SignInFailed.I18N(), cancellationToken).ConfigureAwait(false);
+            throw new OutlookAuthenticationException($"Authorization failed: {error}", description);
+        }
+
+        if (!parameters.TryGetValue("code", out var code) || string.IsNullOrEmpty(code))
+        {
+            await TryWriteResponseAsync(stream, "400 Bad Request", LocaleKey.Outlook_Browser_MissingCode.I18N(), cancellationToken).ConfigureAwait(false);
+            return null;
+        }
+
+        await TryWriteResponseAsync(stream, "200 OK", LocaleKey.Outlook_Browser_SignInComplete.I18N(), cancellationToken).ConfigureAwait(false);
+        return new LoopbackAuthorizationResult(code, state!);
     }
 
     /// <inheritdoc />
@@ -204,6 +307,30 @@ public sealed class LoopbackRedirectListener : IDisposable
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Writes a response, treating the write as cosmetic.
+    /// </summary>
+    /// <remarks>
+    /// The browser may already have closed or reset the connection by the time the reply is written. Letting
+    /// that failure escape discarded the authorization code that had just been captured, and the sign-in
+    /// failed with a raw network error instead of redeeming a valid code.
+    /// </remarks>
+    private static async Task TryWriteResponseAsync(
+        NetworkStream stream,
+        string status,
+        string message,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await WriteResponseAsync(stream, status, message, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is IOException or SocketException or OperationCanceledException)
+        {
+            // Nothing can be done about a browser that stopped listening, and the result is already known.
+        }
     }
 
     private static async Task WriteResponseAsync(
