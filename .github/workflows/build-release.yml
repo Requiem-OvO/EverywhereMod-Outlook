@@ -124,9 +124,8 @@ jobs:
           Get-Content $manifest.FullName
           "hostDir=$root" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
-          # Packaging fails with MissingHostRange when EverywhereHostVersion is absent, and with
-          # BuildHostOutsideRange when the declared range excludes the imported host. Declaring the
-          # version the downloaded host reports keeps both checks satisfied for every canary build.
+          # Logged for diagnostics only: the mod's compatibility floor is declared in the Pack
+          # step and intentionally does not follow whichever canary build happens to be newest.
           $hostVersion = [string]((Get-Content $manifest.FullName -Raw | ConvertFrom-Json).hostVersion)
           if ([string]::IsNullOrWhiteSpace($hostVersion)) {
             throw "hostVersion is missing in $($manifest.FullName)."
@@ -158,7 +157,7 @@ jobs:
           <Project>
             <PropertyGroup>
               <EverywhereHost>$escapedHostDir</EverywhereHost>
-              <EverywhereHostVersion>[$escapedHostVersion,2.0.0-0)</EverywhereHostVersion>
+              <EverywhereHostVersion>[1.0.0-canary,2.0.0-0)</EverywhereHostVersion>
             </PropertyGroup>
           </Project>
           "@
