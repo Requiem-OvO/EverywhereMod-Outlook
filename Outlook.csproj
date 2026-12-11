@@ -5,7 +5,7 @@
     <RootNamespace>Outlook</RootNamespace>
     <AssemblyName>Outlook</AssemblyName>
     <EverywhereModId>io.github.requiem-ovo.outlook</EverywhereModId>
-    <EverywhereModCategory>productivity</EverywhereModCategory>
+    <EverywhereModCategory>integrations</EverywhereModCategory>
     <EverywhereModEntryType>Outlook.OutlookMod</EverywhereModEntryType>
     <EverywhereModAuthor>Requiem-OvO</EverywhereModAuthor>
     <EverywhereModHomepage>https://github.com/Requiem-OvO/EverywhereMod-Outlook</EverywhereModHomepage>

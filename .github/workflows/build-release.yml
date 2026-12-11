@@ -27,6 +27,37 @@ jobs:
         with:
           dotnet-version: '11.0.x'
 
+      - name: Stamp version from tag
+        id: version
+        shell: pwsh
+        run: |
+          # The released .zip must carry the same version as the tag. Derive the SemVer
+          # from the pushed tag (v1.2.3 or v1.2.3-Alpha) and stamp it into the project so
+          # the SDK writes it to mod.json and the package file name.
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -notmatch '^v(.+)$') {
+            throw "Release tag '$tag' must start with 'v'."
+          }
+
+          $version = $Matches[1]
+          if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$') {
+            throw "Release tag '$tag' does not contain a valid SemVer version ('$version')."
+          }
+
+          $project = Join-Path $env:GITHUB_WORKSPACE 'Outlook.csproj'
+          $xml = Get-Content -Path $project -Raw
+          if ($xml -notmatch '<Version>[^<]*</Version>') {
+            throw "No <Version> element found in $project."
+          }
+
+          $xml = $xml -replace '<Version>[^<]*</Version>', "<Version>$version</Version>"
+          [System.IO.File]::WriteAllText(
+            $project, $xml,
+            (New-Object System.Text.UTF8Encoding($false)))
+
+          Write-Host "Stamped $project with version $version"
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - name: Resolve host version
         id: host
         shell: pwsh
@@ -127,7 +158,7 @@ jobs:
           <Project>
             <PropertyGroup>
               <EverywhereHost>$escapedHostDir</EverywhereHost>
-              <EverywhereHostVersion>[$escapedHostVersion]</EverywhereHostVersion>
+              <EverywhereHostVersion>[$escapedHostVersion,2.0.0-0)</EverywhereHostVersion>
             </PropertyGroup>
           </Project>
           "@
