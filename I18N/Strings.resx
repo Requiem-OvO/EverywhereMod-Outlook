@@ -50,14 +50,13 @@
   <!-- Readable summaries shown inside the approval card. -->
   <data name="Outlook_Summary_SendMail" xml:space="preserve"><value>Send mail from {0} to {1} — "{2}"</value></data>
   <data name="Outlook_Summary_CreateDraft" xml:space="preserve"><value>Create a draft in {0} to {1} — "{2}"</value></data>
-  <data name="Outlook_Summary_UpdateMessage" xml:space="preserve"><value>Update {0}: {1}</value></data>
-  <data name="Outlook_Summary_DeleteMessage" xml:space="preserve"><value>Move {0} to Deleted Items</value></data>
   <data name="Outlook_Summary_CreateEventReminder" xml:space="preserve"><value>reminder {0} minute(s) before</value></data>
   <data name="Outlook_Summary_CreateEventAttendees" xml:space="preserve"><value>with {0}</value></data>
   <data name="Outlook_Summary_Separator" xml:space="preserve"><value>, </value></data>
   <!-- Field labels of the approval card detail block, one per line. -->
   <data name="Outlook_Field_Account" xml:space="preserve"><value>Account</value></data>
   <data name="Outlook_Field_Subject" xml:space="preserve"><value>Subject</value></data>
+  <data name="Outlook_Field_MailSubject" xml:space="preserve"><value>Subject</value></data>
   <data name="Outlook_Field_Time" xml:space="preserve"><value>Time</value></data>
   <data name="Outlook_Field_From" xml:space="preserve"><value>From</value></data>
   <data name="Outlook_Field_Search" xml:space="preserve"><value>Search</value></data>
@@ -71,11 +70,9 @@
   <data name="Outlook_Field_Reminder" xml:space="preserve"><value>Reminder</value></data>
   <data name="Outlook_Field_Body" xml:space="preserve"><value>Description</value></data>
   <data name="Outlook_Field_Changes" xml:space="preserve"><value>Changes</value></data>
-  <!-- Describe helpers. -->
-  <data name="Outlook_Describe_Message_Fallback" xml:space="preserve"><value>message {0} of {1}</value></data>
-  <data name="Outlook_Describe_Message" xml:space="preserve"><value>"{0}"{1} in {2} (id {3})</value></data>
-  <data name="Outlook_Describe_MessageFrom" xml:space="preserve"><value>from {0}</value></data>
-  <data name="Outlook_Describe_MessageDetails" xml:space="preserve"><value> ({0})</value></data>
+  <data name="Outlook_Field_Id" xml:space="preserve"><value>ID</value></data>
+  <data name="Outlook_Field_Operation" xml:space="preserve"><value>Action</value></data>
+  <data name="Outlook_Operation_MoveToDeletedItems" xml:space="preserve"><value>Move to "Deleted Items"</value></data>
   <!-- Mail preview inside the approval card. -->
   <data name="Outlook_Preview_From" xml:space="preserve"><value>From:</value></data>
   <data name="Outlook_Preview_To" xml:space="preserve"><value>To:</value></data>

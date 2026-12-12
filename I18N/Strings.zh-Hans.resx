@@ -50,14 +50,13 @@
   <!-- 权限确认卡片中显示的可读摘要。 -->
   <data name="Outlook_Summary_SendMail" xml:space="preserve"><value>从 {0} 发送邮件至 {1} —「{2}」</value></data>
   <data name="Outlook_Summary_CreateDraft" xml:space="preserve"><value>在 {0} 中创建草稿，收件人 {1} —「{2}」</value></data>
-  <data name="Outlook_Summary_UpdateMessage" xml:space="preserve"><value>修改 {0}：{1}</value></data>
-  <data name="Outlook_Summary_DeleteMessage" xml:space="preserve"><value>将 {0} 移至“已删除邮件”</value></data>
   <data name="Outlook_Summary_CreateEventReminder" xml:space="preserve"><value>提前 {0} 分钟提醒</value></data>
   <data name="Outlook_Summary_CreateEventAttendees" xml:space="preserve"><value>参会者 {0}</value></data>
   <data name="Outlook_Summary_Separator" xml:space="preserve"><value>、</value></data>
   <!-- 权限确认卡片详情块中的字段标签，每行一个。 -->
   <data name="Outlook_Field_Account" xml:space="preserve"><value>账户</value></data>
   <data name="Outlook_Field_Subject" xml:space="preserve"><value>日程名称</value></data>
+  <data name="Outlook_Field_MailSubject" xml:space="preserve"><value>主题</value></data>
   <data name="Outlook_Field_Time" xml:space="preserve"><value>时间</value></data>
   <data name="Outlook_Field_From" xml:space="preserve"><value>发件人</value></data>
   <data name="Outlook_Field_Search" xml:space="preserve"><value>搜索</value></data>
@@ -71,11 +70,9 @@
   <data name="Outlook_Field_Reminder" xml:space="preserve"><value>提醒</value></data>
   <data name="Outlook_Field_Body" xml:space="preserve"><value>说明</value></data>
   <data name="Outlook_Field_Changes" xml:space="preserve"><value>变更</value></data>
-  <!-- 可读描述辅助文本。 -->
-  <data name="Outlook_Describe_Message_Fallback" xml:space="preserve"><value>{1} 的邮件 {0}</value></data>
-  <data name="Outlook_Describe_Message" xml:space="preserve"><value>「{0}」{1}（{2}，id {3}）</value></data>
-  <data name="Outlook_Describe_MessageFrom" xml:space="preserve"><value>发件人 {0}</value></data>
-  <data name="Outlook_Describe_MessageDetails" xml:space="preserve"><value>（{0}）</value></data>
+  <data name="Outlook_Field_Id" xml:space="preserve"><value>ID</value></data>
+  <data name="Outlook_Field_Operation" xml:space="preserve"><value>操作</value></data>
+  <data name="Outlook_Operation_MoveToDeletedItems" xml:space="preserve"><value>移至“已删除邮件”</value></data>
   <!-- 权限确认卡片中的邮件预览。 -->
   <data name="Outlook_Preview_From" xml:space="preserve"><value>发件人：</value></data>
   <data name="Outlook_Preview_To" xml:space="preserve"><value>收件人：</value></data>

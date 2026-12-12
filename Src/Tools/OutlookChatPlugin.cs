@@ -282,7 +282,8 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             var preview = await TryReadMessageSummaryAsync(session, messageId, ct).ConfigureAwait(false);
             var summary = Detail(
                 Field(LocaleKey.Outlook_Field_Account, accountSettings.Address),
-                Field(LocaleKey.Outlook_Field_Subject, preview?.Subject is { Length: > 0 } s ? ToolFormatting.Clip(s, 80) : null),
+                // Outlook_Field_Subject is the calendar label ("event name" in Chinese); mail uses its own.
+                Field(LocaleKey.Outlook_Field_MailSubject, preview?.Subject is { Length: > 0 } s ? ToolFormatting.Clip(s, 80) : null),
                 Field(LocaleKey.Outlook_Field_From, ToolFormatting.Party(preview?.From)));
             await Context.EnsureAllowedAsync(
                     accountSettings,
@@ -475,9 +476,13 @@ public sealed class OutlookChatPlugin : ModChatPlugin
             if (categories is not null)
             {
                 patch.Categories = categories.ToList();
+                // The entries are caller-supplied strings, and this text reaches the approval card
+                // (a plain wrapping TextBlock) as well as the tool result. A category carrying CR/LF
+                // would otherwise forge a labelled row of its own, so flatten it here rather than at
+                // the card: that covers both consumers with one call.
                 changes.Add(string.Format(
                     LocaleKey.Outlook_Change_Categories.I18N(),
-                    string.Join(Separator, categories)));
+                    ToolFormatting.Sanitize(string.Join(Separator, categories))));
             }
 
             if (importance is not null)
@@ -494,10 +499,17 @@ public sealed class OutlookChatPlugin : ModChatPlugin
 
             Context.Gate.EnsureNotDenied(accountSettings, OutlookPermission.MailWrite);
             var current = await TryReadMessageSummaryAsync(session, messageId, ct).ConfigureAwait(false);
-            var summary = string.Format(
-                LocaleKey.Outlook_Summary_UpdateMessage.I18N(),
-                DescribeMessage(current, messageId, accountSettings.Address),
-                string.Join(Separator, changes));
+            // The heading carries a trailing colon and each change follows on its own indented line,
+            // the same shape the calendar update card uses. Every entry is flattened here as well as
+            // at its source: the block is interpolated into the card verbatim, so an entry added later
+            // from caller input would otherwise render its own newlines and forge a labelled row.
+            var summary = DescribeMessageCard(
+                current,
+                messageId,
+                accountSettings.Address,
+                changes.Count > 0
+                    ? $"{LocaleKey.Outlook_Field_Changes.I18N()}:\n{string.Join("\n", changes.Select(c => "- " + ToolFormatting.Sanitize(c)))}"
+                    : string.Empty);
             var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.MailWrite,
@@ -527,9 +539,11 @@ public sealed class OutlookChatPlugin : ModChatPlugin
 
             Context.Gate.EnsureNotDenied(accountSettings, OutlookPermission.MailDelete);
             var current = await TryReadMessageSummaryAsync(session, messageId, ct).ConfigureAwait(false);
-            var summary = string.Format(
-                LocaleKey.Outlook_Summary_DeleteMessage.I18N(),
-                DescribeMessage(current, messageId, accountSettings.Address));
+            var summary = DescribeMessageCard(
+                current,
+                messageId,
+                accountSettings.Address,
+                Field(LocaleKey.Outlook_Field_Operation, LocaleKey.Outlook_Operation_MoveToDeletedItems.I18N()));
             var note = await Context.EnsureAllowedAsync(
                     accountSettings,
                     OutlookPermission.MailDelete,
@@ -1371,6 +1385,35 @@ public sealed class OutlookChatPlugin : ModChatPlugin
         + $"Graph permission: {error.Message}";
 
     /// <summary>
+    /// Builds the detail block of an approval card that acts on a message: one labelled row per fact,
+    /// in the order the user reads them, so nothing is squeezed into a running sentence.
+    /// </summary>
+    /// <remarks>
+    /// Every value goes through <see cref="Field"/>, so a subject or sender carrying a newline is
+    /// flattened and cannot forge a row of its own. <paramref name="extraRows"/> is appended after the
+    /// identification rows and is expected to be built from <see cref="Field"/> as well.
+    /// </remarks>
+    private static string DescribeMessageCard(
+        GraphMessage? message,
+        string messageId,
+        string address,
+        params string[] extraRows)
+    {
+        var rows = new List<string>
+        {
+            // The calendar subject label reads "event name" in Chinese, which is wrong for a mail.
+            Field(LocaleKey.Outlook_Field_MailSubject, message?.Subject is { Length: > 0 } subject ? ToolFormatting.Clip(subject, 80) : null),
+            Field(LocaleKey.Outlook_Field_From, ToolFormatting.Party(message?.From)),
+            Field(LocaleKey.Outlook_Field_Account, address),
+            // The id is what the model actually operates on, so it stays visible even though the user
+            // has no use for it: it is how a wrong target is spotted before approving.
+            Field(LocaleKey.Outlook_Field_Id, Shorten(messageId))
+        };
+        rows.AddRange(extraRows);
+        return Detail([.. rows]);
+    }
+
+    /// <summary>
     /// Separator between list items inside user facing summaries. Localized because Chinese enumerates
     /// with a different mark than English.
     /// </summary>
@@ -1382,8 +1425,13 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     /// <remarks>
     /// The card header is a plain wrapping <c>TextBlock</c>, so the detail block is laid out with
     /// newlines rather than any markup. Blank values are dropped so the card never shows an empty row.
+    /// <para>
+    /// Internal rather than private so the consent-spoofing guarantee is covered by tests: the
+    /// flattening performed here is the only thing standing between a newline in a subject, sender
+    /// or category and a forged labelled row on the card.
+    /// </para>
     /// </remarks>
-    private static string Field(string labelKey, string? value) =>
+    internal static string Field(string labelKey, string? value) =>
         string.IsNullOrWhiteSpace(value) ? string.Empty : $"{labelKey.I18N()}: {ToolFormatting.Sanitize(value)}";
 
     /// <summary>
@@ -1423,34 +1471,6 @@ public sealed class OutlookChatPlugin : ModChatPlugin
     /// </summary>
     private static string Shorten(string id) =>
         id.Length <= 12 ? id : "…" + id[^12..];
-
-    /// <summary>
-    /// Renders a message as readable text for an approval prompt: subject, sender and time first, with
-    /// the opaque Graph id kept short at the end.
-    /// </summary>
-    private static string DescribeMessage(GraphMessage? message, string messageId, string address)
-    {
-        if (message?.Subject is not { Length: > 0 } subject)
-        {
-            return string.Format(LocaleKey.Outlook_Describe_Message_Fallback.I18N(), Shorten(messageId), address);
-        }
-
-        var from = ToolFormatting.Party(message.From);
-        var when = ToolFormatting.Timestamp(message.ReceivedDateTime);
-        var details = new List<string>();
-        if (!string.IsNullOrWhiteSpace(from)) details.Add(string.Format(LocaleKey.Outlook_Describe_MessageFrom.I18N(), from));
-        if (!string.IsNullOrWhiteSpace(when)) details.Add(when);
-
-        var suffix = details.Count > 0
-            ? string.Format(LocaleKey.Outlook_Describe_MessageDetails.I18N(), string.Join(Separator, details))
-            : string.Empty;
-        return string.Format(
-            LocaleKey.Outlook_Describe_Message.I18N(),
-            ToolFormatting.Clip(subject, 80),
-            suffix,
-            address,
-            Shorten(messageId));
-    }
 
     /// <summary>
     /// Reads an event for display purposes only. A failure here must never block the operation itself,
