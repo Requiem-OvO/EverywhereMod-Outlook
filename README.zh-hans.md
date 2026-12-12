@@ -37,7 +37,11 @@
 ## 登录
 
 登录使用 OAuth 2.0 授权码流 + PKCE，授权端点为
-`https://login.microsoftonline.com/common/oauth2/v2.0/authorize`，因此同时支持工作/学校账户与个人 Microsoft 账户。
+`https://login.microsoftonline.com/common/oauth2/v2.0/authorize`
+
+- 个人 Microsoft 账户:可直接使用。首次授权时页面会显示"未验证"的发布者提示,这是正常现象,确认后即可继续。
+
+- 工作/学校账户:由于本应用尚未完成 Microsoft 发布者验证,大多数组织会阻止成员自行授权,并显示"需要管理员批准"。如需使用,请联系你所在组织的 IT 管理员批准此应用。
 
 请求的委托权限：`offline_access Mail.ReadWrite Mail.Send Calendars.ReadWrite User.Read`。
 `Mail.ReadWrite` 覆盖邮件的读取/修改/删除，`Calendars.ReadWrite` 覆盖日历的读取/写入；

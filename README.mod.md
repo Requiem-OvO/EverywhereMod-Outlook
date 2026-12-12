@@ -34,8 +34,14 @@ tools for Everywhere assistants.
 ## Sign-in
 
 Sign-in uses the OAuth 2.0 authorization code flow + PKCE, with the authorization endpoint at
-`https://login.microsoftonline.com/common/oauth2/v2.0/authorize`, supporting both work/school and
-personal Microsoft accounts.
+`https://login.microsoftonline.com/common/oauth2/v2.0/authorize`
+
+- Personal Microsoft accounts: ready to use. The first consent page shows an "unverified" publisher
+  notice, which is expected; confirm it to continue.
+
+- Work/school accounts: because this app has not completed Microsoft publisher verification, most
+  organizations block members from consenting on their own and show "admin approval required".
+  To use it, ask your organization's IT administrator to approve this app.
 
 Requested delegated scopes: `offline_access Mail.ReadWrite Mail.Send Calendars.ReadWrite User.Read`.
 `Mail.ReadWrite` covers reading, modifying and deleting mail; `Calendars.ReadWrite` covers reading and

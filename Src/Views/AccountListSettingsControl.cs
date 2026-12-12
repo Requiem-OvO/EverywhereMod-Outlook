@@ -28,11 +28,16 @@ namespace Outlook.Views;
 public sealed class AccountListSettingsControl : UserControl, ISettingsControl
 {
     private readonly OutlookAccountManager _manager;
-    // Backs the error line shown after a failed connect / disconnect. The line is rebuilt
-    // by BuildUI, so the text must live here rather than on a TextBlock that
-    // OnManagerChanged would discard (notably after a Disconnect that already removed
-    // the account). A null message hides the line.
-    private string? _errorText;
+    // Backs the status line shown while connecting and after a failed connect / disconnect.
+    // The line is rebuilt by BuildUI, so the text must live here rather than on a TextBlock
+    // that OnManagerChanged would discard (notably after a Disconnect that already removed
+    // the account). A null message hides the line. _statusIsError only drives the colour:
+    // progress messages keep the theme's default foreground, failures turn red.
+    private string? _statusText;
+    private bool _statusIsError;
+    // The TextBlock of the latest BuildUI. Handlers outlive the control they were created
+    // with, so they must never write to a captured local that a rebuild already replaced.
+    private TextBlock? _statusBlock;
     // Guards against two concurrent interactive sign-in flows from rapid clicks. Disabling
     // the Connect button alone is not enough, because the handler runs asynchronously and
     // the button is only disabled after this check.
@@ -86,15 +91,15 @@ public sealed class AccountListSettingsControl : UserControl, ISettingsControl
             Margin = new Thickness(0),
             IsVisible = false
         };
-        // Created per BuildUI but backed by _errorText, so the displayed error survives
-        // the full rebuild that every manager change triggers.
+        // Created per BuildUI but backed by the _statusText field, so the displayed line
+        // survives the full rebuild that every manager change triggers.
         var statusText = new TextBlock
         {
             FontSize = 12,
-            [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("DestructiveColor"),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 8, 0, 0)
         };
+        _statusBlock = statusText;
         var connectRow = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -118,20 +123,19 @@ public sealed class AccountListSettingsControl : UserControl, ISettingsControl
             }
 
             _isConnecting = true;
-            _errorText = null;
             connectCts = new CancellationTokenSource();
             var localCts = connectCts;
             connectButton.IsEnabled = false;
             cancelButton.IsVisible = true;
-            statusText.Text = new DynamicLocaleKey("Outlook_Settings_Connecting").ToString();
+            // Progress, not a failure: keep the theme's default foreground.
+            SetStatus(new DynamicLocaleKey("Outlook_Settings_Connecting").ToString(), false);
             try
             {
                 // The secret-store outage is reported upfront so the user is not sent to
                 // the browser for a flow that will fail before it starts.
                 if (!_manager.SecretStoreAvailable)
                 {
-                    _errorText = new DynamicLocaleKey("Outlook_Settings_SecretStoreUnavailable").ToString();
-                    statusText.Text = _errorText;
+                    SetStatus(new DynamicLocaleKey("Outlook_Settings_SecretStoreUnavailable").ToString(), true);
                     return;
                 }
 
@@ -143,25 +147,22 @@ public sealed class AccountListSettingsControl : UserControl, ISettingsControl
                 {
                     // The token source is owned by this handler; the cancellation is
                     // reported rather than treated as an unexpected failure.
-                    _errorText = new DynamicLocaleKey("Outlook_Settings_ConnectCancelled").ToString();
-                    statusText.Text = _errorText;
+                    SetStatus(new DynamicLocaleKey("Outlook_Settings_ConnectCancelled").ToString(), true);
                     return;
                 }
                 catch (OutlookAuthenticationException e)
                 {
                     // Already a user-readable message; show it directly.
-                    _errorText = $"{new DynamicLocaleKey("Outlook_Settings_ConnectFailed").ToString()}: {e.Message}";
-                    statusText.Text = _errorText;
+                    SetStatus($"{new DynamicLocaleKey("Outlook_Settings_ConnectFailed").ToString()}: {e.Message}", true);
                     return;
                 }
                 catch (Exception e)
                 {
-                    _errorText = $"{new DynamicLocaleKey("Outlook_Settings_ConnectFailed").ToString()}: {e.Message}";
-                    statusText.Text = _errorText;
+                    SetStatus($"{new DynamicLocaleKey("Outlook_Settings_ConnectFailed").ToString()}: {e.Message}", true);
                     return;
                 }
 
-                statusText.Text = null;
+                SetStatus(null, false);
             }
             finally
             {
@@ -183,14 +184,43 @@ public sealed class AccountListSettingsControl : UserControl, ISettingsControl
             connectCts?.Cancel();
         };
 
-        if (!string.IsNullOrEmpty(_errorText))
-        {
-            statusText.Text = _errorText;
-        }
-
+        ApplyStatus();
         root.Children.Add(statusText);
 
         Content = root;
+    }
+
+    /// <summary>
+    /// Publishes a status line. <paramref name="isError"/> is what selects the destructive
+    /// colour; every other message (and the hidden state) uses the theme default.
+    /// </summary>
+    private void SetStatus(string? text, bool isError)
+    {
+        _statusText = text;
+        _statusIsError = isError;
+        ApplyStatus();
+    }
+
+    /// <summary>
+    /// Renders the current status onto the live TextBlock, if a build has created one.
+    /// </summary>
+    private void ApplyStatus()
+    {
+        if (_statusBlock is not { } block)
+        {
+            return;
+        }
+
+        block.Text = _statusText;
+        if (_statusIsError)
+        {
+            block[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("DestructiveColor");
+        }
+        else
+        {
+            // Drops the binding so the inherited theme foreground applies again.
+            block.ClearValue(TextBlock.ForegroundProperty);
+        }
     }
 
     private Control CreateAccountRow(OutlookAccountSettings account)
@@ -333,19 +363,15 @@ public sealed class AccountListSettingsControl : UserControl, ISettingsControl
             try
             {
                 _manager.Disconnect(account.Id);
-                _errorText = null;
+                SetStatus(null, false);
             }
             catch (OutlookAuthenticationException e)
             {
-                _errorText = $"{new DynamicLocaleKey("Outlook_Settings_DisconnectFailed").ToString()}: {e.Message}";
-                // Rebuild immediately so the error is visible even if Changed does not
-                // rebuild again (e.g. a failure before any settings mutation).
-                BuildUI();
+                SetStatus($"{new DynamicLocaleKey("Outlook_Settings_DisconnectFailed").ToString()}: {e.Message}", true);
             }
             catch (Exception e)
             {
-                _errorText = $"{new DynamicLocaleKey("Outlook_Settings_DisconnectFailed").ToString()}: {e.Message}";
-                BuildUI();
+                SetStatus($"{new DynamicLocaleKey("Outlook_Settings_DisconnectFailed").ToString()}: {e.Message}", true);
             }
         };
         actionPanel.Children.Add(disconnectButton);
