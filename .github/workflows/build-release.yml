@@ -15,6 +15,8 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: read
+      id-token: write       # 新增：允许向 GitHub OIDC 签发短期构建凭证
+      attestations: write   # 新增：允许写入构建溯源证明
 
     steps:
       - name: Checkout
@@ -167,6 +169,11 @@ jobs:
             (New-Object System.Text.UTF8Encoding($false)))
 
           dotnet build -c Release -t:EverywherePack
+
+      - name: Attest mod package provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: 'bin/Release/**/*.zip'
 
       - name: Upload package artifact
         uses: actions/upload-artifact@v4
