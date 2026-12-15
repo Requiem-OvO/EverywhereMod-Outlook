@@ -1,4 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-  <rect x="2" y="6" width="28" height="20" rx="3" fill="#0F6CBD"/>
-  <path d="M4 9.5 16 18 28 9.5" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="mailTile" x1="10" y1="4" x2="54" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2CA2FF"/>
+      <stop offset="55%" stop-color="#0F6CBD"/>
+      <stop offset="100%" stop-color="#0A4B8A"/>
+    </linearGradient>
+    <linearGradient id="envWings" x1="12" y1="26" x2="52" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E6F2FF"/>
+      <stop offset="100%" stop-color="#C7E2FF"/>
+    </linearGradient>
+    <linearGradient id="envFront" x1="32" y1="36" x2="32" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#EDF6FF"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#mailTile)"/>
+  <rect x="3" y="3" width="58" height="58" rx="14" stroke="#FFFFFF" stroke-opacity="0.2" stroke-width="2"/>
+  <rect x="12" y="24" width="40" height="26" rx="5.5" fill="#07386B"/>
+  <rect x="17" y="14" width="30" height="26" rx="4.5" fill="#FFFFFF"/>
+  <rect x="22.5" y="11.5" width="3.2" height="5.5" rx="1.6" fill="#D8ECFF"/>
+  <rect x="38.3" y="11.5" width="3.2" height="5.5" rx="1.6" fill="#D8ECFF"/>
+  <path d="M21 18.5H43" stroke="#C5E0FC" stroke-width="1.6" stroke-linecap="round"/>
+  <rect x="21.5" y="21" width="4.4" height="3.6" rx="1.1" fill="#0F6CBD"/>
+  <rect x="29.8" y="21" width="4.4" height="3.6" rx="1.1" fill="#0F6CBD"/>
+  <rect x="38.1" y="21" width="4.4" height="3.6" rx="1.1" fill="#2AA0FF"/>
+  <rect x="21.5" y="26.6" width="4.4" height="3.6" rx="1.1" fill="#8CC5FA"/>
+  <rect x="29.8" y="26.6" width="4.4" height="3.6" rx="1.1" fill="#2AA0FF"/>
+  <rect x="38.1" y="26.6" width="4.4" height="3.6" rx="1.1" fill="#8CC5FA"/>
+  <path d="M12 28.5C12 26.8 13.8 25.8 15.2 26.7L32 37.5L48.8 26.7C50.2 25.8 52 26.8 52 28.5V44.5C52 47.5376 49.5376 50 46.5 50H17.5C14.4624 50 12 47.5376 12 44.5V28.5Z" fill="url(#envWings)"/>
+  <path d="M13.61 48.39L29.6 36.8C31.03 35.76 32.97 35.76 34.4 36.8L50.39 48.39A5.5 5.5 0 0 1 46.5 50H17.5A5.5 5.5 0 0 1 13.61 48.39Z" fill="url(#envFront)"/>
 </svg>
