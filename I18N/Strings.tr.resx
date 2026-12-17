@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="Outlook_PluginHeader" xml:space="preserve"><value>Outlook</value></data>
+  <data name="Outlook_PluginDescription" xml:space="preserve"><value>Outlook e-postanızı ve takviminizi okuyun ve yönetin.</value></data>
+  <data name="Outlook_Settings_AccountsHeader" xml:space="preserve"><value>Bağlı hesaplar</value></data>
+  <data name="Outlook_Settings_AccountsDescription" xml:space="preserve"><value>Outlook moduna bağlı Microsoft hesaplarını ve her hesabın izinlerini yönetin.</value></data>
+  <data name="Outlook_Settings_Empty" xml:space="preserve"><value>Henüz bağlı hesap yok. Asistanların e-postanızı ve takviminizi yönetebilmesi için bir hesap bağlayın.</value></data>
+  <data name="Outlook_Settings_Connect" xml:space="preserve"><value>Yeni hesap bağla</value></data>
+  <data name="Outlook_Settings_Cancel" xml:space="preserve"><value>İptal</value></data>
+  <data name="Outlook_Settings_Connecting" xml:space="preserve"><value>Tarayıcıda oturum açmanız bekleniyor…</value></data>
+  <data name="Outlook_Settings_Default" xml:space="preserve"><value>Varsayılan</value></data>
+  <data name="Outlook_Settings_SetDefault" xml:space="preserve"><value>Varsayılan olarak ayarla</value></data>
+  <data name="Outlook_Settings_Disconnect" xml:space="preserve"><value>Bağlantıyı kes</value></data>
+  <data name="Outlook_Settings_ExpandHint" xml:space="preserve"><value>İzinleri yönetmek için tıklayın</value></data>
+  <data name="Outlook_Settings_SecretStoreUnavailable" xml:space="preserve"><value>Ana bilgisayarın gizli dizi deposu kullanılamıyor, bu nedenle belirteçler kaydedilemiyor. Hesapları Everywhere ana penceresinden bağlayın.</value></data>
+  <data name="Outlook_Settings_ConnectFailed" xml:space="preserve"><value>Oturum açılamadı</value></data>
+  <data name="Outlook_Settings_DisconnectFailed" xml:space="preserve"><value>Hesabın bağlantısı tamamen kesilemedi</value></data>
+  <data name="Outlook_Settings_ConnectCancelled" xml:space="preserve"><value>Oturum açma iptal edildi veya zaman aşımına uğradı.</value></data>
+  <data name="Outlook_Settings_Connected" xml:space="preserve"><value>Bağlı</value></data>
+  <data name="Outlook_Settings_ShowFullBody" xml:space="preserve"><value>Onay kartlarında açıklamanın tamamını göster</value></data>
+  <data name="Outlook_Settings_ShowFullBodyDescription" xml:space="preserve"><value>Etkinleştirildiğinde, onay kartı etkinlik açıklamasını tam olarak gösterir. Açıklamalar uzun olduğunda kartları kompakt tutmak için kapatın; kart bu durumda bir yer tutucu gösterir.</value></data>
+  <data name="Outlook_Permission_CalendarRead" xml:space="preserve"><value>Takvimi okuma</value></data>
+  <data name="Outlook_Permission_CalendarWrite" xml:space="preserve"><value>Takvimi yazma/değiştirme</value></data>
+  <data name="Outlook_Permission_MailRead" xml:space="preserve"><value>Postayı okuma</value></data>
+  <data name="Outlook_Permission_MailSend" xml:space="preserve"><value>Posta gönderme</value></data>
+  <data name="Outlook_Permission_MailWrite" xml:space="preserve"><value>Postayı yazma/değiştirme</value></data>
+  <data name="Outlook_Permission_MailDelete" xml:space="preserve"><value>Posta silme</value></data>
+  <data name="Outlook_Level_AlwaysAllow" xml:space="preserve"><value>Her zaman izin ver</value></data>
+  <data name="Outlook_Level_Ask" xml:space="preserve"><value>Her seferinde sor</value></data>
+  <data name="Outlook_Level_AlwaysDeny" xml:space="preserve"><value>Her zaman reddet</value></data>
+  <data name="Outlook_Ask_Allow" xml:space="preserve"><value>İzin ver</value></data>
+  <data name="Outlook_Ask_Deny" xml:space="preserve"><value>Reddet</value></data>
+  <data name="Outlook_Ask_AllowDescription" xml:space="preserve"><value>İşlemi bir kez gerçekleştir.</value></data>
+  <data name="Outlook_Ask_DenyDescription" xml:space="preserve"><value>İşlemi gerçekleştirme.</value></data>
+  <data name="Outlook_Ask_SendMail" xml:space="preserve"><value>Bu Outlook iletisi gönderilsin mi?</value></data>
+  <data name="Outlook_Ask_CreateDraft" xml:space="preserve"><value>Bu Outlook taslağı oluşturulsun mu?</value></data>
+  <data name="Outlook_Ask_UpdateMessage" xml:space="preserve"><value>Bu Outlook posta değişikliği uygulansın mı?</value></data>
+  <data name="Outlook_Ask_DeleteMessage" xml:space="preserve"><value>Bu Outlook iletisi silinsin mi?</value></data>
+  <data name="Outlook_Ask_CreateEvent" xml:space="preserve"><value>Bu Outlook etkinliği oluşturulsun mu?</value></data>
+  <data name="Outlook_Ask_UpdateEvent" xml:space="preserve"><value>Bu Outlook etkinlik değişikliği uygulansın mı?</value></data>
+  <data name="Outlook_Ask_DeleteEvent" xml:space="preserve"><value>Bu Outlook etkinliği silinsin mi?</value></data>
+  <data name="Outlook_Ask_ListFolders" xml:space="preserve"><value>Bu Outlook hesabının posta klasörleri listelensin mi?</value></data>
+  <data name="Outlook_Ask_ListMessages" xml:space="preserve"><value>Bu Outlook hesabının postaları listelensin mi?</value></data>
+  <data name="Outlook_Ask_ReadMessage" xml:space="preserve"><value>Bu Outlook iletisinin gövdesi okunsun mu?</value></data>
+  <data name="Outlook_Ask_ListEvents" xml:space="preserve"><value>Bu Outlook hesabının takvimi listelensin mi?</value></data>
+  <data name="Outlook_Ask_ReadEvent" xml:space="preserve"><value>Bu Outlook etkinliğinin ayrıntıları okunsun mu?</value></data>
+  <data name="Outlook_Summary_SendMail" xml:space="preserve"><value>{0} adresinden {1} adresine posta gönder — “{2}”</value></data>
+  <data name="Outlook_Summary_CreateDraft" xml:space="preserve"><value>{0} içinde {1} alıcısına taslak oluştur — “{2}”</value></data>
+  <data name="Outlook_Summary_CreateEventReminder" xml:space="preserve"><value>{0} dakika önce anımsat</value></data>
+  <data name="Outlook_Summary_CreateEventAttendees" xml:space="preserve"><value>ile {0}</value></data>
+  <data name="Outlook_Summary_Separator" xml:space="preserve"><value>, </value></data>
+  <data name="Outlook_Field_Account" xml:space="preserve"><value>Hesap</value></data>
+  <data name="Outlook_Field_Subject" xml:space="preserve"><value>Etkinlik başlığı</value></data>
+  <data name="Outlook_Field_MailSubject" xml:space="preserve"><value>Konu</value></data>
+  <data name="Outlook_Field_Time" xml:space="preserve"><value>Saat</value></data>
+  <data name="Outlook_Field_From" xml:space="preserve"><value>Kimden</value></data>
+  <data name="Outlook_Field_Search" xml:space="preserve"><value>Arama</value></data>
+  <data name="Outlook_Field_Folder" xml:space="preserve"><value>Klasör</value></data>
+  <data name="Outlook_Field_UnreadOnly" xml:space="preserve"><value>Yalnızca okunmamış</value></data>
+  <data name="Outlook_Field_Skip" xml:space="preserve"><value>Atla</value></data>
+  <data name="Outlook_Field_Start" xml:space="preserve"><value>Başlangıç</value></data>
+  <data name="Outlook_Field_End" xml:space="preserve"><value>Bitiş</value></data>
+  <data name="Outlook_Field_Location" xml:space="preserve"><value>Konum</value></data>
+  <data name="Outlook_Field_Attendees" xml:space="preserve"><value>Katılımcılar</value></data>
+  <data name="Outlook_Field_Reminder" xml:space="preserve"><value>Anımsatıcı</value></data>
+  <data name="Outlook_Field_Body" xml:space="preserve"><value>Açıklama</value></data>
+  <data name="Outlook_Field_Changes" xml:space="preserve"><value>Değişiklikler</value></data>
+  <data name="Outlook_Field_Id" xml:space="preserve"><value>Kimlik</value></data>
+  <data name="Outlook_Field_Operation" xml:space="preserve"><value>İşlem</value></data>
+  <data name="Outlook_Operation_MoveToDeletedItems" xml:space="preserve"><value>“Silinmiş Öğeler” klasörüne taşı</value></data>
+  <data name="Outlook_Preview_From" xml:space="preserve"><value>Kimden:</value></data>
+  <data name="Outlook_Preview_To" xml:space="preserve"><value>Kime:</value></data>
+  <data name="Outlook_Preview_Cc" xml:space="preserve"><value>Cc:</value></data>
+  <data name="Outlook_Preview_Bcc" xml:space="preserve"><value>Bcc:</value></data>
+  <data name="Outlook_Preview_Subject" xml:space="preserve"><value>Konu:</value></data>
+  <data name="Outlook_Preview_Body" xml:space="preserve"><value>--- Gövde ---</value></data>
+  <data name="Outlook_Result_HasMore" xml:space="preserve"><value>Daha fazla sonuç var; görmek için top değerini artırın veya sorguyu daraltın.</value></data>
+  <data name="Outlook_Result_HasMoreAfterSkip" xml:space="preserve"><value>Bu pencereden sonra daha fazla sonuç var; sonraki pencereyi okumak için skip değerini artırın.</value></data>
+  <data name="Outlook_Result_SkipIgnoredWithSearch" xml:space="preserve"><value>Microsoft Graph araması ilgililik sırasına göre en fazla 250 ileti döndürdüğünden ve atlanamadığından skip yoksayıldı</value></data>
+  <data name="Outlook_Result_SkipBeyondEnd" xml:space="preserve"><value>Bu uzaklıkta ileti yok. En yeni iletiden okumak için skip değerini düşürün veya kaldırın; unreadOnly gibi bir filtre kullanıldığında burada biten şey tüm posta kutusu değil, filtrelenmiş kümedir.</value></data>
+  <data name="Outlook_Change_MarkRead" xml:space="preserve"><value>okundu olarak işaretle</value></data>
+  <data name="Outlook_Change_MarkUnread" xml:space="preserve"><value>okunmadı olarak işaretle</value></data>
+  <data name="Outlook_Change_Categories" xml:space="preserve"><value>kategoriler=[{0}]</value></data>
+  <data name="Outlook_Change_Importance" xml:space="preserve"><value>önem={0}</value></data>
+  <data name="Outlook_Change_BodyValue" xml:space="preserve"><value>değiştirilecek</value></data>
+  <data name="Outlook_Change_ReminderValue" xml:space="preserve"><value>{0} dakika önce</value></data>
+  <data name="Outlook_Change_ReminderOffValue" xml:space="preserve"><value>kapalı</value></data>
+  <data name="Outlook_Browser_SignInComplete" xml:space="preserve"><value>Oturum açma tamamlandı. Bu sekmeyi kapatabilirsiniz.</value></data>
+  <data name="Outlook_Browser_SignInFailed" xml:space="preserve"><value>Oturum açılamadı. Bu sekmeyi kapatabilirsiniz.</value></data>
+  <data name="Outlook_Browser_InvalidRequest" xml:space="preserve"><value>Geçersiz istek.</value></data>
+  <data name="Outlook_Browser_MissingCode" xml:space="preserve"><value>Yetkilendirme kodu eksik.</value></data>
+</root>

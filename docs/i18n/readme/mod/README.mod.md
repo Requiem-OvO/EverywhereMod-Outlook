@@ -76,4 +76,4 @@ and are **not** written to the mod settings file.
 
 ## License
 
-AGPL-3.0-only. See [LICENSE](LICENSE).
+AGPL-3.0-only. See [LICENSE](../../../../LICENSE).

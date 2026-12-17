@@ -1,4 +1,4 @@
-﻿# Everywhere Outlook 模组
+# Everywhere Outlook 模组
 
 让 Everywhere 管理你的 Outlook 邮箱与日历。
 
@@ -67,4 +67,4 @@
 
 ## 许可证
 
-AGPL-3.0-only，见 [LICENSE](LICENSE)。
+AGPL-3.0-only，见 [LICENSE](../../../../LICENSE)。

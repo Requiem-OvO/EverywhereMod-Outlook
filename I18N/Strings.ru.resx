@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="Outlook_PluginHeader" xml:space="preserve"><value>Outlook</value></data>
+  <data name="Outlook_PluginDescription" xml:space="preserve"><value>Читайте и управляйте почтой и календарём Outlook.</value></data>
+  <data name="Outlook_Settings_AccountsHeader" xml:space="preserve"><value>Подключённые учётные записи</value></data>
+  <data name="Outlook_Settings_AccountsDescription" xml:space="preserve"><value>Управляйте учётными записями Microsoft, подключёнными к моду Outlook, и разрешениями каждой учётной записи.</value></data>
+  <data name="Outlook_Settings_Empty" xml:space="preserve"><value>Учётные записи ещё не подключены. Подключите одну, чтобы помощники могли управлять вашей почтой и календарём.</value></data>
+  <data name="Outlook_Settings_Connect" xml:space="preserve"><value>Подключить новую учётную запись</value></data>
+  <data name="Outlook_Settings_Cancel" xml:space="preserve"><value>Отмена</value></data>
+  <data name="Outlook_Settings_Connecting" xml:space="preserve"><value>Ожидание входа в браузере…</value></data>
+  <data name="Outlook_Settings_Default" xml:space="preserve"><value>По умолчанию</value></data>
+  <data name="Outlook_Settings_SetDefault" xml:space="preserve"><value>Сделать учётной записью по умолчанию</value></data>
+  <data name="Outlook_Settings_Disconnect" xml:space="preserve"><value>Отключить</value></data>
+  <data name="Outlook_Settings_ExpandHint" xml:space="preserve"><value>Нажмите, чтобы управлять разрешениями</value></data>
+  <data name="Outlook_Settings_SecretStoreUnavailable" xml:space="preserve"><value>Хранилище секретов хоста недоступно, поэтому токены невозможно сохранить. Подключите учётные записи в главном окне Everywhere.</value></data>
+  <data name="Outlook_Settings_ConnectFailed" xml:space="preserve"><value>Ошибка входа</value></data>
+  <data name="Outlook_Settings_DisconnectFailed" xml:space="preserve"><value>Не удалось полностью отключить учётную запись</value></data>
+  <data name="Outlook_Settings_ConnectCancelled" xml:space="preserve"><value>Вход был отменён или время ожидания истекло.</value></data>
+  <data name="Outlook_Settings_Connected" xml:space="preserve"><value>Подключена</value></data>
+  <data name="Outlook_Settings_ShowFullBody" xml:space="preserve"><value>Показывать полное описание в карточках подтверждения</value></data>
+  <data name="Outlook_Settings_ShowFullBodyDescription" xml:space="preserve"><value>Если включено, карточка подтверждения показывает описание события целиком. Отключите, чтобы карточки оставались компактными при длинных описаниях; тогда вместо описания показывается заполнитель.</value></data>
+  <data name="Outlook_Permission_CalendarRead" xml:space="preserve"><value>Чтение календаря</value></data>
+  <data name="Outlook_Permission_CalendarWrite" xml:space="preserve"><value>Запись/изменение календаря</value></data>
+  <data name="Outlook_Permission_MailRead" xml:space="preserve"><value>Чтение почты</value></data>
+  <data name="Outlook_Permission_MailSend" xml:space="preserve"><value>Отправка почты</value></data>
+  <data name="Outlook_Permission_MailWrite" xml:space="preserve"><value>Запись/изменение почты</value></data>
+  <data name="Outlook_Permission_MailDelete" xml:space="preserve"><value>Удаление почты</value></data>
+  <data name="Outlook_Level_AlwaysAllow" xml:space="preserve"><value>Всегда разрешать</value></data>
+  <data name="Outlook_Level_Ask" xml:space="preserve"><value>Спрашивать каждый раз</value></data>
+  <data name="Outlook_Level_AlwaysDeny" xml:space="preserve"><value>Всегда запрещать</value></data>
+  <data name="Outlook_Ask_Allow" xml:space="preserve"><value>Разрешить</value></data>
+  <data name="Outlook_Ask_Deny" xml:space="preserve"><value>Запретить</value></data>
+  <data name="Outlook_Ask_AllowDescription" xml:space="preserve"><value>Выполнить операцию один раз.</value></data>
+  <data name="Outlook_Ask_DenyDescription" xml:space="preserve"><value>Не выполнять операцию.</value></data>
+  <data name="Outlook_Ask_SendMail" xml:space="preserve"><value>Отправить это сообщение Outlook?</value></data>
+  <data name="Outlook_Ask_CreateDraft" xml:space="preserve"><value>Создать этот черновик Outlook?</value></data>
+  <data name="Outlook_Ask_UpdateMessage" xml:space="preserve"><value>Применить это изменение письма Outlook?</value></data>
+  <data name="Outlook_Ask_DeleteMessage" xml:space="preserve"><value>Удалить это сообщение Outlook?</value></data>
+  <data name="Outlook_Ask_CreateEvent" xml:space="preserve"><value>Создать это событие Outlook?</value></data>
+  <data name="Outlook_Ask_UpdateEvent" xml:space="preserve"><value>Применить это изменение события Outlook?</value></data>
+  <data name="Outlook_Ask_DeleteEvent" xml:space="preserve"><value>Удалить это событие Outlook?</value></data>
+  <data name="Outlook_Ask_ListFolders" xml:space="preserve"><value>Показать папки почты этой учётной записи Outlook?</value></data>
+  <data name="Outlook_Ask_ListMessages" xml:space="preserve"><value>Показать письма этой учётной записи Outlook?</value></data>
+  <data name="Outlook_Ask_ReadMessage" xml:space="preserve"><value>Прочитать текст этого сообщения Outlook?</value></data>
+  <data name="Outlook_Ask_ListEvents" xml:space="preserve"><value>Показать календарь этой учётной записи Outlook?</value></data>
+  <data name="Outlook_Ask_ReadEvent" xml:space="preserve"><value>Прочитать сведения об этом событии Outlook?</value></data>
+  <data name="Outlook_Summary_SendMail" xml:space="preserve"><value>Отправить письмо из {0} в {1} — «{2}»</value></data>
+  <data name="Outlook_Summary_CreateDraft" xml:space="preserve"><value>Создать черновик в {0} для {1} — «{2}»</value></data>
+  <data name="Outlook_Summary_CreateEventReminder" xml:space="preserve"><value>напоминание за {0} мин.</value></data>
+  <data name="Outlook_Summary_CreateEventAttendees" xml:space="preserve"><value>с {0}</value></data>
+  <data name="Outlook_Summary_Separator" xml:space="preserve"><value>, </value></data>
+  <data name="Outlook_Field_Account" xml:space="preserve"><value>Учётная запись</value></data>
+  <data name="Outlook_Field_Subject" xml:space="preserve"><value>Название события</value></data>
+  <data name="Outlook_Field_MailSubject" xml:space="preserve"><value>Тема</value></data>
+  <data name="Outlook_Field_Time" xml:space="preserve"><value>Время</value></data>
+  <data name="Outlook_Field_From" xml:space="preserve"><value>От</value></data>
+  <data name="Outlook_Field_Search" xml:space="preserve"><value>Поиск</value></data>
+  <data name="Outlook_Field_Folder" xml:space="preserve"><value>Папка</value></data>
+  <data name="Outlook_Field_UnreadOnly" xml:space="preserve"><value>Только непрочитанные</value></data>
+  <data name="Outlook_Field_Skip" xml:space="preserve"><value>Пропустить</value></data>
+  <data name="Outlook_Field_Start" xml:space="preserve"><value>Начало</value></data>
+  <data name="Outlook_Field_End" xml:space="preserve"><value>Окончание</value></data>
+  <data name="Outlook_Field_Location" xml:space="preserve"><value>Место</value></data>
+  <data name="Outlook_Field_Attendees" xml:space="preserve"><value>Участники</value></data>
+  <data name="Outlook_Field_Reminder" xml:space="preserve"><value>Напоминание</value></data>
+  <data name="Outlook_Field_Body" xml:space="preserve"><value>Описание</value></data>
+  <data name="Outlook_Field_Changes" xml:space="preserve"><value>Изменения</value></data>
+  <data name="Outlook_Field_Id" xml:space="preserve"><value>ID</value></data>
+  <data name="Outlook_Field_Operation" xml:space="preserve"><value>Действие</value></data>
+  <data name="Outlook_Operation_MoveToDeletedItems" xml:space="preserve"><value>Переместить в «Удалённые»</value></data>
+  <data name="Outlook_Preview_From" xml:space="preserve"><value>От:</value></data>
+  <data name="Outlook_Preview_To" xml:space="preserve"><value>Кому:</value></data>
+  <data name="Outlook_Preview_Cc" xml:space="preserve"><value>Копия:</value></data>
+  <data name="Outlook_Preview_Bcc" xml:space="preserve"><value>Скрытая копия:</value></data>
+  <data name="Outlook_Preview_Subject" xml:space="preserve"><value>Тема:</value></data>
+  <data name="Outlook_Preview_Body" xml:space="preserve"><value>--- Текст ---</value></data>
+  <data name="Outlook_Result_HasMore" xml:space="preserve"><value>Есть дополнительные результаты; увеличьте top или сузьте запрос, чтобы увидеть их.</value></data>
+  <data name="Outlook_Result_HasMoreAfterSkip" xml:space="preserve"><value>После этого окна есть дополнительные результаты; увеличьте skip, чтобы прочитать следующее окно.</value></data>
+  <data name="Outlook_Result_SkipIgnoredWithSearch" xml:space="preserve"><value>skip был проигнорирован, так как поиск Microsoft Graph возвращает не более 250 сообщений, упорядоченных по релевантности, и не поддерживает пропуск</value></data>
+  <data name="Outlook_Result_SkipBeyondEnd" xml:space="preserve"><value>По этому смещению сообщений нет. Уменьшите skip или не указывайте его, чтобы читать с самого нового сообщения; при фильтре вроде unreadOnly здесь заканчивается отфильтрованный набор, а не весь почтовый ящик.</value></data>
+  <data name="Outlook_Change_MarkRead" xml:space="preserve"><value>пометить как прочитанное</value></data>
+  <data name="Outlook_Change_MarkUnread" xml:space="preserve"><value>пометить как непрочитанное</value></data>
+  <data name="Outlook_Change_Categories" xml:space="preserve"><value>категории=[{0}]</value></data>
+  <data name="Outlook_Change_Importance" xml:space="preserve"><value>важность={0}</value></data>
+  <data name="Outlook_Change_BodyValue" xml:space="preserve"><value>будет заменено</value></data>
+  <data name="Outlook_Change_ReminderValue" xml:space="preserve"><value>за {0} мин.</value></data>
+  <data name="Outlook_Change_ReminderOffValue" xml:space="preserve"><value>выкл.</value></data>
+  <data name="Outlook_Browser_SignInComplete" xml:space="preserve"><value>Вход выполнен. Можно закрыть эту вкладку.</value></data>
+  <data name="Outlook_Browser_SignInFailed" xml:space="preserve"><value>Ошибка входа. Можно закрыть эту вкладку.</value></data>
+  <data name="Outlook_Browser_InvalidRequest" xml:space="preserve"><value>Недопустимый запрос.</value></data>
+  <data name="Outlook_Browser_MissingCode" xml:space="preserve"><value>Отсутствует код авторизации.</value></data>
+</root>

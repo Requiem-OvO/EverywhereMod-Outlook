@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="Outlook_PluginHeader" xml:space="preserve"><value>Outlook</value></data>
+  <data name="Outlook_PluginDescription" xml:space="preserve"><value>讀取與管理你的 Outlook 電郵和行事曆。</value></data>
+  <data name="Outlook_Settings_AccountsHeader" xml:space="preserve"><value>已連接的帳戶</value></data>
+  <data name="Outlook_Settings_AccountsDescription" xml:space="preserve"><value>管理已連接到 Outlook 模組的 Microsoft 帳戶，以及每個帳戶的權限。</value></data>
+  <data name="Outlook_Settings_Empty" xml:space="preserve"><value>尚未連接帳戶。連接一個帳戶後，助手即可管理你的電郵與行事曆。</value></data>
+  <data name="Outlook_Settings_Connect" xml:space="preserve"><value>連接新帳戶</value></data>
+  <data name="Outlook_Settings_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Outlook_Settings_Connecting" xml:space="preserve"><value>正在等待你在瀏覽器中完成登入…</value></data>
+  <data name="Outlook_Settings_Default" xml:space="preserve"><value>預設</value></data>
+  <data name="Outlook_Settings_SetDefault" xml:space="preserve"><value>設為預設</value></data>
+  <data name="Outlook_Settings_Disconnect" xml:space="preserve"><value>中斷連接</value></data>
+  <data name="Outlook_Settings_ExpandHint" xml:space="preserve"><value>點擊管理權限</value></data>
+  <data name="Outlook_Settings_SecretStoreUnavailable" xml:space="preserve"><value>宿主金鑰儲存區不可用，無法儲存權杖。請在 Everywhere 主視窗中連接帳戶。</value></data>
+  <data name="Outlook_Settings_ConnectFailed" xml:space="preserve"><value>登入失敗</value></data>
+  <data name="Outlook_Settings_DisconnectFailed" xml:space="preserve"><value>帳戶未能完全中斷連接</value></data>
+  <data name="Outlook_Settings_ConnectCancelled" xml:space="preserve"><value>登入已取消或逾時。</value></data>
+  <data name="Outlook_Settings_Connected" xml:space="preserve"><value>已連接</value></data>
+  <data name="Outlook_Settings_ShowFullBody" xml:space="preserve"><value>在權限確認卡片中顯示完整說明</value></data>
+  <data name="Outlook_Settings_ShowFullBodyDescription" xml:space="preserve"><value>開啟後，權限確認卡片會顯示行程說明的完整內容。關閉後卡片更緊湊，說明處僅顯示預留位置提示。</value></data>
+  <data name="Outlook_Permission_CalendarRead" xml:space="preserve"><value>讀取行事曆</value></data>
+  <data name="Outlook_Permission_CalendarWrite" xml:space="preserve"><value>寫入/修改行事曆</value></data>
+  <data name="Outlook_Permission_MailRead" xml:space="preserve"><value>讀取電郵</value></data>
+  <data name="Outlook_Permission_MailSend" xml:space="preserve"><value>傳送電郵</value></data>
+  <data name="Outlook_Permission_MailWrite" xml:space="preserve"><value>寫入/修改電郵</value></data>
+  <data name="Outlook_Permission_MailDelete" xml:space="preserve"><value>刪除電郵</value></data>
+  <data name="Outlook_Level_AlwaysAllow" xml:space="preserve"><value>始終允許</value></data>
+  <data name="Outlook_Level_Ask" xml:space="preserve"><value>每次詢問</value></data>
+  <data name="Outlook_Level_AlwaysDeny" xml:space="preserve"><value>始終拒絕</value></data>
+  <data name="Outlook_Ask_Allow" xml:space="preserve"><value>允許</value></data>
+  <data name="Outlook_Ask_Deny" xml:space="preserve"><value>拒絕</value></data>
+  <data name="Outlook_Ask_AllowDescription" xml:space="preserve"><value>僅執行這一次操作。</value></data>
+  <data name="Outlook_Ask_DenyDescription" xml:space="preserve"><value>不執行該操作。</value></data>
+  <data name="Outlook_Ask_SendMail" xml:space="preserve"><value>傳送這封 Outlook 電郵？</value></data>
+  <data name="Outlook_Ask_CreateDraft" xml:space="preserve"><value>建立這封 Outlook 草稿？</value></data>
+  <data name="Outlook_Ask_UpdateMessage" xml:space="preserve"><value>套用這項 Outlook 電郵修改？</value></data>
+  <data name="Outlook_Ask_DeleteMessage" xml:space="preserve"><value>刪除這封 Outlook 電郵？</value></data>
+  <data name="Outlook_Ask_CreateEvent" xml:space="preserve"><value>建立這個 Outlook 行程？</value></data>
+  <data name="Outlook_Ask_UpdateEvent" xml:space="preserve"><value>套用這項 Outlook 行程修改？</value></data>
+  <data name="Outlook_Ask_DeleteEvent" xml:space="preserve"><value>刪除這個 Outlook 行程？</value></data>
+  <data name="Outlook_Ask_ListFolders" xml:space="preserve"><value>列出該 Outlook 帳戶的電郵資料夾？</value></data>
+  <data name="Outlook_Ask_ListMessages" xml:space="preserve"><value>列出該 Outlook 帳戶的電郵？</value></data>
+  <data name="Outlook_Ask_ReadMessage" xml:space="preserve"><value>讀取這封 Outlook 電郵的內文？</value></data>
+  <data name="Outlook_Ask_ListEvents" xml:space="preserve"><value>列出該 Outlook 帳戶的行事曆？</value></data>
+  <data name="Outlook_Ask_ReadEvent" xml:space="preserve"><value>讀取這個 Outlook 行程的詳細資料？</value></data>
+  <data name="Outlook_Summary_SendMail" xml:space="preserve"><value>從 {0} 傳送電郵至 {1} —「{2}」</value></data>
+  <data name="Outlook_Summary_CreateDraft" xml:space="preserve"><value>在 {0} 中建立草稿，收件者 {1} —「{2}」</value></data>
+  <data name="Outlook_Summary_CreateEventReminder" xml:space="preserve"><value>提前 {0} 分鐘提醒</value></data>
+  <data name="Outlook_Summary_CreateEventAttendees" xml:space="preserve"><value>參加者 {0}</value></data>
+  <data name="Outlook_Summary_Separator" xml:space="preserve"><value>、</value></data>
+  <data name="Outlook_Field_Account" xml:space="preserve"><value>帳戶</value></data>
+  <data name="Outlook_Field_Subject" xml:space="preserve"><value>行程名稱</value></data>
+  <data name="Outlook_Field_MailSubject" xml:space="preserve"><value>主旨</value></data>
+  <data name="Outlook_Field_Time" xml:space="preserve"><value>時間</value></data>
+  <data name="Outlook_Field_From" xml:space="preserve"><value>寄件者</value></data>
+  <data name="Outlook_Field_Search" xml:space="preserve"><value>搜尋</value></data>
+  <data name="Outlook_Field_Folder" xml:space="preserve"><value>資料夾</value></data>
+  <data name="Outlook_Field_UnreadOnly" xml:space="preserve"><value>僅未讀</value></data>
+  <data name="Outlook_Field_Skip" xml:space="preserve"><value>略過</value></data>
+  <data name="Outlook_Field_Start" xml:space="preserve"><value>開始</value></data>
+  <data name="Outlook_Field_End" xml:space="preserve"><value>結束</value></data>
+  <data name="Outlook_Field_Location" xml:space="preserve"><value>地點</value></data>
+  <data name="Outlook_Field_Attendees" xml:space="preserve"><value>參加者</value></data>
+  <data name="Outlook_Field_Reminder" xml:space="preserve"><value>提醒</value></data>
+  <data name="Outlook_Field_Body" xml:space="preserve"><value>說明</value></data>
+  <data name="Outlook_Field_Changes" xml:space="preserve"><value>變更</value></data>
+  <data name="Outlook_Field_Id" xml:space="preserve"><value>ID</value></data>
+  <data name="Outlook_Field_Operation" xml:space="preserve"><value>操作</value></data>
+  <data name="Outlook_Operation_MoveToDeletedItems" xml:space="preserve"><value>移至「已刪除郵件」</value></data>
+  <data name="Outlook_Preview_From" xml:space="preserve"><value>寄件者：</value></data>
+  <data name="Outlook_Preview_To" xml:space="preserve"><value>收件者：</value></data>
+  <data name="Outlook_Preview_Cc" xml:space="preserve"><value>副本：</value></data>
+  <data name="Outlook_Preview_Bcc" xml:space="preserve"><value>密件副本：</value></data>
+  <data name="Outlook_Preview_Subject" xml:space="preserve"><value>主旨：</value></data>
+  <data name="Outlook_Preview_Body" xml:space="preserve"><value>--- 內文 ---</value></data>
+  <data name="Outlook_Result_HasMore" xml:space="preserve"><value>還有更多結果；調大 top 或縮小查詢範圍即可看到。</value></data>
+  <data name="Outlook_Result_HasMoreAfterSkip" xml:space="preserve"><value>此視窗之後還有更多結果；調大 skip 可讀取下一個視窗。</value></data>
+  <data name="Outlook_Result_SkipIgnoredWithSearch" xml:space="preserve"><value>已忽略 skip：Microsoft Graph 搜尋最多傳回 250 封依相關性排序的電郵，且不支援略過</value></data>
+  <data name="Outlook_Result_SkipBeyondEnd" xml:space="preserve"><value>該偏移量沒有電郵。可調小 skip 或省略它以從最新電郵開始讀取；若使用了 unreadOnly 等篩選條件，到這裡結束的是篩選後的結果，而非整個信箱。</value></data>
+  <data name="Outlook_Change_MarkRead" xml:space="preserve"><value>標記為已讀</value></data>
+  <data name="Outlook_Change_MarkUnread" xml:space="preserve"><value>標記為未讀</value></data>
+  <data name="Outlook_Change_Categories" xml:space="preserve"><value>分類=[{0}]</value></data>
+  <data name="Outlook_Change_Importance" xml:space="preserve"><value>重要性={0}</value></data>
+  <data name="Outlook_Change_BodyValue" xml:space="preserve"><value>將被取代</value></data>
+  <data name="Outlook_Change_ReminderValue" xml:space="preserve"><value>提前 {0} 分鐘</value></data>
+  <data name="Outlook_Change_ReminderOffValue" xml:space="preserve"><value>關閉</value></data>
+  <data name="Outlook_Browser_SignInComplete" xml:space="preserve"><value>登入完成，可以關閉此分頁。</value></data>
+  <data name="Outlook_Browser_SignInFailed" xml:space="preserve"><value>登入失敗，可以關閉此分頁。</value></data>
+  <data name="Outlook_Browser_InvalidRequest" xml:space="preserve"><value>無效的要求。</value></data>
+  <data name="Outlook_Browser_MissingCode" xml:space="preserve"><value>缺少授權碼。</value></data>
+</root>

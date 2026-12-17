@@ -1,6 +1,6 @@
 <a id="readme-top"></a>
 
-<p align="right"><strong>English</strong> &nbsp;|&nbsp; <a href="README.zh-hans.md">简体中文</a> &nbsp;|&nbsp;
+<p align="right"><strong>English</strong> &nbsp;|&nbsp; <a href="docs/i18n/readme/README.zh-hans.md">简体中文</a> &nbsp;|&nbsp; <a href="docs/i18n/readme/README.zh-hant.md">繁體中文</a> &nbsp;|&nbsp; <a href="docs/i18n/readme/README.ja.md">日本語</a> &nbsp;|&nbsp; <a href="docs/i18n/readme/README.ko.md">한국어</a> &nbsp;|&nbsp; <a href="docs/i18n/readme/README.de.md">Deutsch</a> &nbsp;|&nbsp; <a href="docs/i18n/readme/README.es.md">Español</a> &nbsp;|&nbsp; <a href="docs/i18n/readme/README.fr.md">Français</a> &nbsp;|&nbsp; <a href="docs/i18n/readme/README.it.md">Italiano</a> &nbsp;|&nbsp; <a href="docs/i18n/readme/README.pt-br.md">Português (Brasil)</a> &nbsp;|&nbsp; <a href="docs/i18n/readme/README.ru.md">Русский</a> &nbsp;|&nbsp; <a href="docs/i18n/readme/README.tr.md">Türkçe</a></p>
 
 # Everywhere Outlook Mod
 
@@ -81,3 +81,4 @@ and are **not** written to the mod settings file.
 ## License
 
 AGPL-3.0-only. See [LICENSE](LICENSE).
+

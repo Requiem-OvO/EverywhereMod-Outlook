@@ -23,12 +23,67 @@
     <EverywhereModLocalization Include="en">
       <Name>Outlook Connector</Name>
       <Description>Let Everywhere manage your Outlook mail and calendar.</Description>
-      <Readme>README.mod.md</Readme>
+      <Readme>docs/i18n/readme/mod/README.mod.md</Readme>
     </EverywhereModLocalization>
     <EverywhereModLocalization Include="zh-hans">
       <Name>Outlook 连接器</Name>
       <Description>让 Everywhere 管理你的 Outlook 邮箱与日历。</Description>
-      <Readme>README.zh-hans.mod.md</Readme>
+      <Readme>docs/i18n/readme/mod/README.zh-hans.mod.md</Readme>
+    </EverywhereModLocalization>
+    <EverywhereModLocalization Include="zh-hant">
+      <Name>Outlook 連接器</Name>
+      <Description>讓 Everywhere 管理你的 Outlook 郵件與行事曆。</Description>
+      <Readme>docs/i18n/readme/mod/README.zh-hant.mod.md</Readme>
+    </EverywhereModLocalization>
+    <EverywhereModLocalization Include="zh-hant-hk">
+      <Name>Outlook 連接器</Name>
+      <Description>讓 Everywhere 管理你的 Outlook 電郵與行事曆。</Description>
+      <Readme>docs/i18n/readme/mod/README.zh-hant-hk.mod.md</Readme>
+    </EverywhereModLocalization>
+    <EverywhereModLocalization Include="ja">
+      <Name>Outlook コネクタ</Name>
+      <Description>Everywhere で Outlook のメールと予定表を管理します。</Description>
+      <Readme>docs/i18n/readme/mod/README.ja.mod.md</Readme>
+    </EverywhereModLocalization>
+    <EverywhereModLocalization Include="ko">
+      <Name>Outlook 커넥터</Name>
+      <Description>Everywhere에서 Outlook 메일과 일정을 관리하세요.</Description>
+      <Readme>docs/i18n/readme/mod/README.ko.mod.md</Readme>
+    </EverywhereModLocalization>
+    <EverywhereModLocalization Include="de">
+      <Name>Outlook-Konnektor</Name>
+      <Description>Verwalten Sie Ihre Outlook-E-Mails und Ihren Kalender mit Everywhere.</Description>
+      <Readme>docs/i18n/readme/mod/README.de.mod.md</Readme>
+    </EverywhereModLocalization>
+    <EverywhereModLocalization Include="es">
+      <Name>Conector de Outlook</Name>
+      <Description>Deja que Everywhere gestione tu correo y tu calendario de Outlook.</Description>
+      <Readme>docs/i18n/readme/mod/README.es.mod.md</Readme>
+    </EverywhereModLocalization>
+    <EverywhereModLocalization Include="fr">
+      <Name>Connecteur Outlook</Name>
+      <Description>Laissez Everywhere gérer votre courrier et votre calendrier Outlook.</Description>
+      <Readme>docs/i18n/readme/mod/README.fr.mod.md</Readme>
+    </EverywhereModLocalization>
+    <EverywhereModLocalization Include="it">
+      <Name>Connettore Outlook</Name>
+      <Description>Lascia che Everywhere gestisca la tua posta e il tuo calendario Outlook.</Description>
+      <Readme>docs/i18n/readme/mod/README.it.mod.md</Readme>
+    </EverywhereModLocalization>
+    <EverywhereModLocalization Include="pt-br">
+      <Name>Conector do Outlook</Name>
+      <Description>Deixe o Everywhere gerenciar seu e-mail e sua agenda do Outlook.</Description>
+      <Readme>docs/i18n/readme/mod/README.pt-br.mod.md</Readme>
+    </EverywhereModLocalization>
+    <EverywhereModLocalization Include="ru">
+      <Name>Коннектор Outlook</Name>
+      <Description>Управляйте почтой и календарём Outlook с помощью Everywhere.</Description>
+      <Readme>docs/i18n/readme/mod/README.ru.mod.md</Readme>
+    </EverywhereModLocalization>
+    <EverywhereModLocalization Include="tr">
+      <Name>Outlook Bağlayıcısı</Name>
+      <Description>Everywhere'in Outlook e-postanızı ve takviminizi yönetmesine izin verin.</Description>
+      <Readme>docs/i18n/readme/mod/README.tr.mod.md</Readme>
     </EverywhereModLocalization>
   </ItemGroup>
 

@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="Outlook_PluginHeader" xml:space="preserve"><value>Outlook</value></data>
+  <data name="Outlook_PluginDescription" xml:space="preserve"><value>Lesen und verwalten Sie Ihre Outlook-E-Mails und Ihren Kalender.</value></data>
+  <data name="Outlook_Settings_AccountsHeader" xml:space="preserve"><value>Verbundene Konten</value></data>
+  <data name="Outlook_Settings_AccountsDescription" xml:space="preserve"><value>Verwalten Sie die mit dem Outlook-Modul verbundenen Microsoft-Konten und die Berechtigungen jedes Kontos.</value></data>
+  <data name="Outlook_Settings_Empty" xml:space="preserve"><value>Noch kein Konto verbunden. Verbinden Sie ein Konto, damit Assistenten Ihre E-Mails und Ihren Kalender verwalten können.</value></data>
+  <data name="Outlook_Settings_Connect" xml:space="preserve"><value>Neues Konto verbinden</value></data>
+  <data name="Outlook_Settings_Cancel" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="Outlook_Settings_Connecting" xml:space="preserve"><value>Warten auf die Anmeldung im Browser…</value></data>
+  <data name="Outlook_Settings_Default" xml:space="preserve"><value>Standard</value></data>
+  <data name="Outlook_Settings_SetDefault" xml:space="preserve"><value>Als Standard festlegen</value></data>
+  <data name="Outlook_Settings_Disconnect" xml:space="preserve"><value>Trennen</value></data>
+  <data name="Outlook_Settings_ExpandHint" xml:space="preserve"><value>Klicken, um Berechtigungen zu verwalten</value></data>
+  <data name="Outlook_Settings_SecretStoreUnavailable" xml:space="preserve"><value>Der geheime Speicher des Hosts ist nicht verfügbar, daher können keine Token gespeichert werden. Verbinden Sie Konten über das Hauptfenster von Everywhere.</value></data>
+  <data name="Outlook_Settings_ConnectFailed" xml:space="preserve"><value>Anmeldung fehlgeschlagen</value></data>
+  <data name="Outlook_Settings_DisconnectFailed" xml:space="preserve"><value>Das Konto konnte nicht vollständig getrennt werden</value></data>
+  <data name="Outlook_Settings_ConnectCancelled" xml:space="preserve"><value>Die Anmeldung wurde abgebrochen oder ist abgelaufen.</value></data>
+  <data name="Outlook_Settings_Connected" xml:space="preserve"><value>Verbunden</value></data>
+  <data name="Outlook_Settings_ShowFullBody" xml:space="preserve"><value>Vollständige Beschreibung in Genehmigungskarten anzeigen</value></data>
+  <data name="Outlook_Settings_ShowFullBodyDescription" xml:space="preserve"><value>Wenn aktiviert, zeigt eine Genehmigungskarte die Terminbeschreibung vollständig an. Deaktivieren Sie die Option, um Karten bei langen Beschreibungen kompakt zu halten; die Karte zeigt dann stattdessen einen Platzhalter an.</value></data>
+  <data name="Outlook_Permission_CalendarRead" xml:space="preserve"><value>Kalender lesen</value></data>
+  <data name="Outlook_Permission_CalendarWrite" xml:space="preserve"><value>Kalender schreiben/ändern</value></data>
+  <data name="Outlook_Permission_MailRead" xml:space="preserve"><value>E-Mails lesen</value></data>
+  <data name="Outlook_Permission_MailSend" xml:space="preserve"><value>E-Mails senden</value></data>
+  <data name="Outlook_Permission_MailWrite" xml:space="preserve"><value>E-Mails schreiben/ändern</value></data>
+  <data name="Outlook_Permission_MailDelete" xml:space="preserve"><value>E-Mails löschen</value></data>
+  <data name="Outlook_Level_AlwaysAllow" xml:space="preserve"><value>Immer erlauben</value></data>
+  <data name="Outlook_Level_Ask" xml:space="preserve"><value>Jedes Mal fragen</value></data>
+  <data name="Outlook_Level_AlwaysDeny" xml:space="preserve"><value>Immer ablehnen</value></data>
+  <data name="Outlook_Ask_Allow" xml:space="preserve"><value>Erlauben</value></data>
+  <data name="Outlook_Ask_Deny" xml:space="preserve"><value>Ablehnen</value></data>
+  <data name="Outlook_Ask_AllowDescription" xml:space="preserve"><value>Den Vorgang einmal ausführen.</value></data>
+  <data name="Outlook_Ask_DenyDescription" xml:space="preserve"><value>Den Vorgang nicht ausführen.</value></data>
+  <data name="Outlook_Ask_SendMail" xml:space="preserve"><value>Diese Outlook-Nachricht senden?</value></data>
+  <data name="Outlook_Ask_CreateDraft" xml:space="preserve"><value>Diesen Outlook-Entwurf erstellen?</value></data>
+  <data name="Outlook_Ask_UpdateMessage" xml:space="preserve"><value>Diese Outlook-E-Mail-Änderung anwenden?</value></data>
+  <data name="Outlook_Ask_DeleteMessage" xml:space="preserve"><value>Diese Outlook-Nachricht löschen?</value></data>
+  <data name="Outlook_Ask_CreateEvent" xml:space="preserve"><value>Diesen Outlook-Termin erstellen?</value></data>
+  <data name="Outlook_Ask_UpdateEvent" xml:space="preserve"><value>Diese Outlook-Terminänderung anwenden?</value></data>
+  <data name="Outlook_Ask_DeleteEvent" xml:space="preserve"><value>Diesen Outlook-Termin löschen?</value></data>
+  <data name="Outlook_Ask_ListFolders" xml:space="preserve"><value>Die E-Mail-Ordner dieses Outlook-Kontos auflisten?</value></data>
+  <data name="Outlook_Ask_ListMessages" xml:space="preserve"><value>Die E-Mails dieses Outlook-Kontos auflisten?</value></data>
+  <data name="Outlook_Ask_ReadMessage" xml:space="preserve"><value>Den Text dieser Outlook-Nachricht lesen?</value></data>
+  <data name="Outlook_Ask_ListEvents" xml:space="preserve"><value>Den Kalender dieses Outlook-Kontos auflisten?</value></data>
+  <data name="Outlook_Ask_ReadEvent" xml:space="preserve"><value>Die Details dieses Outlook-Termins lesen?</value></data>
+  <data name="Outlook_Summary_SendMail" xml:space="preserve"><value>E-Mail von {0} an {1} senden — „{2}“</value></data>
+  <data name="Outlook_Summary_CreateDraft" xml:space="preserve"><value>Entwurf in {0} an {1} erstellen — „{2}“</value></data>
+  <data name="Outlook_Summary_CreateEventReminder" xml:space="preserve"><value>Erinnerung {0} Minute(n) vorher</value></data>
+  <data name="Outlook_Summary_CreateEventAttendees" xml:space="preserve"><value>mit {0}</value></data>
+  <data name="Outlook_Summary_Separator" xml:space="preserve"><value>, </value></data>
+  <data name="Outlook_Field_Account" xml:space="preserve"><value>Konto</value></data>
+  <data name="Outlook_Field_Subject" xml:space="preserve"><value>Termintitel</value></data>
+  <data name="Outlook_Field_MailSubject" xml:space="preserve"><value>Betreff</value></data>
+  <data name="Outlook_Field_Time" xml:space="preserve"><value>Zeit</value></data>
+  <data name="Outlook_Field_From" xml:space="preserve"><value>Von</value></data>
+  <data name="Outlook_Field_Search" xml:space="preserve"><value>Suche</value></data>
+  <data name="Outlook_Field_Folder" xml:space="preserve"><value>Ordner</value></data>
+  <data name="Outlook_Field_UnreadOnly" xml:space="preserve"><value>Nur ungelesene</value></data>
+  <data name="Outlook_Field_Skip" xml:space="preserve"><value>Überspringen</value></data>
+  <data name="Outlook_Field_Start" xml:space="preserve"><value>Beginn</value></data>
+  <data name="Outlook_Field_End" xml:space="preserve"><value>Ende</value></data>
+  <data name="Outlook_Field_Location" xml:space="preserve"><value>Ort</value></data>
+  <data name="Outlook_Field_Attendees" xml:space="preserve"><value>Teilnehmer</value></data>
+  <data name="Outlook_Field_Reminder" xml:space="preserve"><value>Erinnerung</value></data>
+  <data name="Outlook_Field_Body" xml:space="preserve"><value>Beschreibung</value></data>
+  <data name="Outlook_Field_Changes" xml:space="preserve"><value>Änderungen</value></data>
+  <data name="Outlook_Field_Id" xml:space="preserve"><value>ID</value></data>
+  <data name="Outlook_Field_Operation" xml:space="preserve"><value>Aktion</value></data>
+  <data name="Outlook_Operation_MoveToDeletedItems" xml:space="preserve"><value>In „Gelöschte Elemente“ verschieben</value></data>
+  <data name="Outlook_Preview_From" xml:space="preserve"><value>Von:</value></data>
+  <data name="Outlook_Preview_To" xml:space="preserve"><value>An:</value></data>
+  <data name="Outlook_Preview_Cc" xml:space="preserve"><value>Cc:</value></data>
+  <data name="Outlook_Preview_Bcc" xml:space="preserve"><value>Bcc:</value></data>
+  <data name="Outlook_Preview_Subject" xml:space="preserve"><value>Betreff:</value></data>
+  <data name="Outlook_Preview_Body" xml:space="preserve"><value>--- Text ---</value></data>
+  <data name="Outlook_Result_HasMore" xml:space="preserve"><value>Es gibt weitere Ergebnisse; erhöhen Sie top oder grenzen Sie die Abfrage ein, um sie zu sehen.</value></data>
+  <data name="Outlook_Result_HasMoreAfterSkip" xml:space="preserve"><value>Nach diesem Fenster gibt es weitere Ergebnisse; erhöhen Sie skip, um das nächste Fenster zu lesen.</value></data>
+  <data name="Outlook_Result_SkipIgnoredWithSearch" xml:space="preserve"><value>skip wurde ignoriert, da die Microsoft Graph-Suche höchstens 250 nach Relevanz sortierte Nachrichten zurückgibt und nicht übersprungen werden kann</value></data>
+  <data name="Outlook_Result_SkipBeyondEnd" xml:space="preserve"><value>Keine Nachricht an diesem Offset. Verringern Sie skip oder lassen Sie es weg, um ab der neuesten Nachricht zu lesen; bei einem Filter wie unreadOnly endet hier die gefilterte Menge, nicht das gesamte Postfach.</value></data>
+  <data name="Outlook_Change_MarkRead" xml:space="preserve"><value>als gelesen markieren</value></data>
+  <data name="Outlook_Change_MarkUnread" xml:space="preserve"><value>als ungelesen markieren</value></data>
+  <data name="Outlook_Change_Categories" xml:space="preserve"><value>Kategorien=[{0}]</value></data>
+  <data name="Outlook_Change_Importance" xml:space="preserve"><value>Wichtigkeit={0}</value></data>
+  <data name="Outlook_Change_BodyValue" xml:space="preserve"><value>wird ersetzt</value></data>
+  <data name="Outlook_Change_ReminderValue" xml:space="preserve"><value>{0} Minute(n) vorher</value></data>
+  <data name="Outlook_Change_ReminderOffValue" xml:space="preserve"><value>aus</value></data>
+  <data name="Outlook_Browser_SignInComplete" xml:space="preserve"><value>Anmeldung abgeschlossen. Sie können diesen Tab schließen.</value></data>
+  <data name="Outlook_Browser_SignInFailed" xml:space="preserve"><value>Anmeldung fehlgeschlagen. Sie können diesen Tab schließen.</value></data>
+  <data name="Outlook_Browser_InvalidRequest" xml:space="preserve"><value>Ungültige Anfrage.</value></data>
+  <data name="Outlook_Browser_MissingCode" xml:space="preserve"><value>Autorisierungscode fehlt.</value></data>
+</root>
